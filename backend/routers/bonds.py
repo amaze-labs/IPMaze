@@ -20,6 +20,7 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import lock_row, lock_rows
+from db_types import ids_in
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     ApplianceLink,
@@ -38,7 +39,7 @@ from routers._iface_wifi import interface_cabled, interface_on_wifi
 from routers._ip_validation import hold_interface, hold_new_interface, validate_interface_placement
 from routers._public_addresses import take_own_ip
 from routers._cloud import refuse_cloud_ports
-from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
+from routers._scope import ctx_owns, in_sites, owner_fields, scope_list, scoped_get
 from routers._wireless_uplink import over_air
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -64,7 +65,7 @@ def _members_of(session: Session, bonds: list[Bond]) -> dict[UUID, list]:
             continue
         for m in session.exec(
             select(model)
-            .where(model.bond_id.in_(ids))
+            .where(ids_in(session, model.bond_id, ids))
             .order_by(model.bond_order.asc().nulls_last(), *tail)
         ).all():
             out[m.bond_id].append(m)
@@ -200,7 +201,7 @@ def _serialize_bonds(session: Session, bonds: list[Bond]) -> list[dict]:
     host_bonds = [b.id for b in bonds if b.host_id is not None]
     devices = {
         d.represents_bond_id: d
-        for d in session.exec(select(Interface).where(Interface.represents_bond_id.in_(host_bonds))).all()
+        for d in session.exec(select(Interface).where(ids_in(session, Interface.represents_bond_id, host_bonds))).all()
     } if host_bonds else {}
     return [_bond_read(b, members[b.id], devices.get(b.id)) for b in bonds]
 
@@ -238,11 +239,11 @@ def _collect_members(
     for mid in dict.fromkeys(member_ids):  # dedup, keep order
         if bond.appliance_id is not None:
             m = session.get(AppliancePort, mid)
-            if m is None or m.appliance_id != bond.appliance_id:
+            if m is None or m.appliance_id != bond.appliance_id or not in_sites(m, ctx):
                 raise api_error("bond_member_not_appliance_port", member_id=mid)
         else:
             m = session.get(Interface, mid)
-            if m is None or m.host_id != bond.host_id:
+            if m is None or m.host_id != bond.host_id or not in_sites(m, ctx):
                 raise api_error("bond_member_not_host_interface", member_id=mid)
         if not ctx_owns(m, ctx):
             raise api_error("bond_member_out_of_scope", member_id=mid)

@@ -60,7 +60,7 @@ AREAS: dict[str, dict[str, str]] = {
     ),
     "ports": _kinds(
         names="label", ids="mac",
-        details="number printed_number media speed role poe poe_standard poe_needed bond",
+        details="number printed_number media speed role poe poe_standard poe_needed bond untagged_vlan tagged_vlans",
         links="links",
     ),
     "lines": _kinds(
@@ -484,7 +484,7 @@ _FAR_PORT = {
     "interface": label(),
 }
 _PORT = {
-    **own("ports", "number printed_number speed media poe poe_standard role mac"),
+    **own("ports", "number printed_number speed media poe poe_standard role mac untagged_vlan tagged_vlans"),
     "label": name("ports.label", "id"),
     "appliance_id": KEEP,
     "bond_id": p("ports.bond"),
@@ -1063,6 +1063,11 @@ SHAPES: dict[str, dict[str, Rule]] = {
     "IpReservationRead": {**own("reservations", "note network_id"), "ip": addr("reservations.ip")},
     "ClusterRead": {"name": name("groups.name", "id"), "description": p("groups.description")},
     "LabelRead": {"name": name("groups.name", "id"), "description": p("groups.description")},
+    # A number needs what its list needs.
+    "Counts": {
+        **{area: p(area) for area in ("sites", "networks", "hosts", "appliances", "vips", "wifis")},
+        "clusters": p("groups"), "labels": p("groups"),
+    },
     "PageRead": {"title": name("pages.title", "id"), "body": p("pages.body"), "revision": KEEP},
     # -- overlays
     "OverlayRead": {
@@ -1449,7 +1454,8 @@ SHAPES |= {
     },
     "x:port": {
         **keep("_ref appliance_ref"),
-        **own("ports", "number printed_number speed media poe poe_standard poe_needed role mac"),
+        **own("ports", "number printed_number speed media poe poe_standard poe_needed role mac"
+              " untagged_vlan tagged_vlans"),
         "label": name("ports.label", "_ref"),
         "bridge_refs": p("interfaces.bridged_to_interface_id"),
     },
@@ -1493,14 +1499,17 @@ SHAPES |= {
 
 
 def apply_shape(shape: str, row: dict, limits: Limits) -> dict:
-    """`row` with what the token can't read as null, and named in `_withheld`."""
+    """`row` with what the token can't read as null, and named in `_withheld`,
+    next to what its sites (#742) left out before."""
     rules = SHAPES[shape]
-    out, withheld = {}, []
+    out, withheld = {}, set(row.get(WITHHELD, ()))
     for field, value in row.items():
+        if field == WITHHELD:
+            continue
         rule = rules.get(field) or COMMON.get(field, NEVER)
         shown = rule.apply(value, row, limits)
         if shown is HIDDEN:
-            withheld.append(field)
+            withheld.add(field)
             shown = None
         out[field] = shown
     if withheld:
@@ -1574,6 +1583,7 @@ ROUTES: dict[str, Route] = {
     "/api/clusters/{cluster_id}": _route("groups", shape="ClusterRead"),
     "/api/labels": _route("groups", shape="LabelRead"),
     "/api/labels/{label_id}": _route("groups", shape="LabelRead"),
+    "/api/counts": _route(shape="Counts"),
     "/api/public-addresses": _route("lines.public_addresses", shape="PublicAddressRead", site_id="lines.site_id"),
     "/api/public-addresses/{address_id}": _route("lines.public_addresses", shape="PublicAddressRead"),
     "/api/wifis": _route("wifis", shape="WifiRead"),

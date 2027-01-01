@@ -46,6 +46,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from account_schedule import closing_workspaces
 from api_errors import ApiError, api_error, cut, invalid
 from db_lock import read_snapshot
+from db_types import ids_in
 from dependencies import (
     RequestContext,
     get_context,
@@ -593,6 +594,9 @@ class AppliancePortIn(BaseModel):
     # #634: absent in older documents = the port takes no PoE.
     poe_needed: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_NEEDS)]] = None
     role: Annotated[str, enum_of(ALLOWED_PORT_ROLES)] = "access"
+    # #632: absent in older documents = not recorded.
+    untagged_vlan: Optional[Int] = None
+    tagged_vlans: Annotated[Optional[str], schema_doc.VLAN_RANGES.but(blank_ok=True)] = None
     # A virtual appliance's port (#584): its MAC and the bridges it is on.
     mac: Optional[_Mac] = None
     bridge_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
@@ -918,7 +922,7 @@ def export_all(
     if appliance_bond_ids:
         for p in session.exec(
             select(AppliancePort)
-            .where(AppliancePort.bond_id.in_(appliance_bond_ids))
+            .where(ids_in(session, AppliancePort.bond_id, appliance_bond_ids))
             .order_by(
                 AppliancePort.bond_order.asc().nulls_last(),
                 AppliancePort.number,
@@ -929,7 +933,7 @@ def export_all(
     if host_bond_ids:
         for iface in session.exec(
             select(Interface)
-            .where(Interface.bond_id.in_(host_bond_ids))
+            .where(ids_in(session, Interface.bond_id, host_bond_ids))
             .order_by(
                 Interface.bond_order.asc().nulls_last(),
                 Interface.name,
@@ -943,7 +947,7 @@ def export_all(
     bond_device_ref: dict[UUID, str] = {}
     if host_bond_ids:
         for iface in session.exec(
-            select(Interface).where(Interface.represents_bond_id.in_(host_bond_ids))
+            select(Interface).where(ids_in(session, Interface.represents_bond_id, host_bond_ids))
         ).all():
             if iface.id in interface_ref:
                 bond_device_ref[iface.represents_bond_id] = interface_ref[iface.id]
@@ -953,7 +957,7 @@ def export_all(
     if appliances:
         aw_rows = session.exec(
             select(ApplianceWifi).where(
-                ApplianceWifi.appliance_id.in_([a.id for a in appliances])
+                ids_in(session, ApplianceWifi.appliance_id, [a.id for a in appliances])
             )
         ).all()
         for r in aw_rows:
@@ -977,7 +981,7 @@ def export_all(
     if hosts:
         host_ids = [h.id for h in hosts]
         hl_rows = session.exec(
-            select(HostLabel).where(HostLabel.host_id.in_(host_ids))
+            select(HostLabel).where(ids_in(session, HostLabel.host_id, host_ids))
         ).all()
         for r in hl_rows:
             if r.host_id in host_label_refs and r.label_id in label_ref:
@@ -987,7 +991,7 @@ def export_all(
     host_parent_refs: dict[UUID, list[str]] = {h.id: [] for h in hosts}
     if hosts:
         hp_rows = session.exec(
-            select(HostParent).where(HostParent.vm_host_id.in_(host_ids))
+            select(HostParent).where(ids_in(session, HostParent.vm_host_id, host_ids))
         ).all()
         for r in hp_rows:
             if r.vm_host_id in host_parent_refs and r.parent_host_id in host_ref:
@@ -1238,6 +1242,8 @@ def export_all(
                 "poe_standard": p.poe_standard,
                 "poe_needed": p.poe_needed,
                 "role": p.role,
+                "untagged_vlan": p.untagged_vlan,
+                "tagged_vlans": p.tagged_vlans,
                 "mac": p.mac,
                 "bridge_refs": [
                     interface_ref[b.interface_id] for b in port_bridges.get(p.id, ()) if b.interface_id in interface_ref
@@ -1677,7 +1683,9 @@ def _check_virtual_appliances(payload: "ImportPayload", warnings: "_Warnings") -
     for p in payload.appliance_ports:
         appliance = appliances[p.appliance_ref]
         what = _row("appliance_port", p.ref)
-        if appliance.virtual and (p.speed or p.media or p.poe or p.poe_standard or p.poe_needed):
+        if appliance.virtual and (
+            p.speed or p.media or p.poe or p.poe_standard or p.poe_needed or p.untagged_vlan or p.tagged_vlans
+        ):
             raise _refused(what, "port_virtual")
         if not appliance.virtual and (p.mac or p.bridge_refs):
             raise _refused(what, "appliance_not_virtual")
@@ -2097,6 +2105,7 @@ def import_all(
                 "number": p.number, "label": p.label, "speed": p.speed,
                 "media": p.media, "poe": p.poe, "poe_standard": p.poe_standard,
                 "poe_needed": p.poe_needed, "role": p.role, "mac": p.mac,
+                "untagged_vlan": p.untagged_vlan, "tagged_vlans": p.tagged_vlans,
             },
             _row("appliance_port", p.ref),
         )
@@ -3271,6 +3280,8 @@ def import_all(
             poe_standard=p.poe_standard,
             poe_needed=p.poe_needed,
             role=p.role,
+            untagged_vlan=p.untagged_vlan,
+            tagged_vlans=p.tagged_vlans,
             mac=p.mac,
         )
         add(row)

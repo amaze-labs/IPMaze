@@ -32,10 +32,15 @@ is queued: the next fix is the one that counts.
 
 `IPMAZE_TOKEN` must be able to change the site:
 
-- a personal static `ipmz_…` token from *Settings → API tokens* with the
+- a personal static `ipmz_…` token from *Settings → Personal tokens* with the
   **read-write** scope (a `read` token gets 403), or
 - a workspace service-account `ipmzt_…` token with the **manager** role
   (a `viewer` token gets 403).
+
+For a site in a shared workspace use the second: the agent edits the site and
+names no workspace, so a personal token looks for it in your personal one and
+gets a 404, or a 409 if you have none. Converting your personal workspace into
+a tenant moves the site there: give the agent a service token then.
 
 ## Sources
 

@@ -126,7 +126,7 @@ export default function LabelDetailPane(p: LabelDetailPaneProps) {
       <header className="flex flex-wrap items-start gap-4 border-b border-foreground/[0.06] px-4 pb-4 pt-5 sm:px-6">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <button type="button" onClick={p.onBack} aria-label={t("detail.back")} className="text-default-400 hover:text-foreground md:hidden">
+            <button type="button" onClick={p.onBack} aria-label={t("detail.back")} className="text-default-400 hover:text-foreground lg:hidden">
               <ArrowLeft size={20} />
             </button>
             {/* The selected item's heading (the page's h1 is the list pane's). */}
@@ -137,12 +137,12 @@ export default function LabelDetailPane(p: LabelDetailPaneProps) {
           <p className="mt-2 text-sm text-default-500">{label.description || <span className="text-default-400">{t("detail.noDescription")}</span>}</p>
         </div>
         <div className="flex gap-2 max-sm:w-full">
-          <ReadOnlyTooltip show={!p.canWrite}>
+          <ReadOnlyTooltip show={!p.canWrite} whole>
             <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!p.canWrite} onPress={p.onEdit}>
               {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
-          <ReadOnlyTooltip show={!p.canWrite}>
+          <ReadOnlyTooltip show={!p.canWrite} whole>
             <Button variant="danger-soft" size="sm" startContent={<Trash2 size={13} />} isDisabled={!p.canWrite} onPress={p.onDelete}>
               {t("common:actions.delete")}
             </Button>

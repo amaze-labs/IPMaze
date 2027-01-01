@@ -17,6 +17,7 @@ from sqlmodel import Session, or_, select
 
 from api_errors import api_error, from_value_error
 from db_lock import lock_row
+from db_types import ids_in
 from dependencies import RequestContext
 from models import (
     ApplianceLink,
@@ -44,7 +45,7 @@ def load_parent_ids(session: Session, appliance_ids: Iterable[UUID]) -> dict[UUI
         for appliance_id, host_id in session.exec(
             select(ApplianceParent.appliance_id, ApplianceParent.host_id)
             .join(Host, Host.id == ApplianceParent.host_id)
-            .where(ApplianceParent.appliance_id.in_(ids))
+            .where(ids_in(session, ApplianceParent.appliance_id, ids))
             .order_by(Host.hostname, Host.id)
         ).all():
             out[appliance_id].append(host_id)
@@ -62,7 +63,7 @@ def load_port_bridges(session: Session, appliance_ids: Iterable[UUID]) -> dict[U
             .join(Interface, Interface.id == AppliancePortBridge.bridge_interface_id)
             .join(Host, Host.id == Interface.host_id)
             .join(Network, Network.id == Interface.network_id, isouter=True)
-            .where(AppliancePort.appliance_id.in_(ids))
+            .where(ids_in(session, AppliancePort.appliance_id, ids))
             .order_by(Host.hostname, Interface.name, Interface.id)
         ).all():
             out[port_id].append(PortBridge(
@@ -119,6 +120,7 @@ def write_placement(session: Session, ctx: RequestContext, appliance: NetworkApp
             if virtual:
                 port.speed = port.media = port.poe_standard = port.poe_needed = None
                 port.poe = False
+                port.untagged_vlan = port.tagged_vlans = None
             else:
                 port.mac = None
             session.add(port)

@@ -6,8 +6,9 @@ import { useTranslation } from "react-i18next";
 
 import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import type { Site, SiteOverview } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { SiteCard, type SitePeer } from "@/components/sites/SiteCard";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
@@ -27,8 +28,8 @@ function peersBySite(overview: SiteOverview[], sites: Map<string, Site>): Map<st
   const out = new Map<string, SitePeer[]>();
   for (const o of overview) {
     const kinds = new Map<string, string[]>();
-    const add = (peerId: string, kind: string) => {
-      if (peerId === o.site_id || !sites.has(peerId)) return;
+    const add = (peerId: string | null, kind: string) => {
+      if (!peerId || peerId === o.site_id || !sites.has(peerId)) return;
       const k = kinds.get(peerId) ?? [];
       if (!k.includes(kind)) k.push(kind);
       kinds.set(peerId, k);
@@ -50,7 +51,7 @@ const NO_PEERS: SitePeer[] = [];
 export function SitesPage() {
   const { t } = useTranslation(["sites", "common"]);
   usePageTitle(t("common:entities.sites"));
-  const { canWrite } = useTenant();
+  const { canWriteAll: canWrite, siteless } = useSiteAccess();
   const now = useNow();
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -110,6 +111,8 @@ export function SitesPage() {
         action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => sitesQuery.refetch() }}
       />
     );
+  } else if (siteless) {
+    body = <NoSiteAccess />;
   } else if (sites.length === 0) {
     body = (
       <EmptyState
@@ -130,7 +133,7 @@ export function SitesPage() {
           {t("common:entities.sites")}
           {!body && <span className="font-mono text-sm font-normal tabular-nums text-default-400">· {count}</span>}
         </h1>
-        <ReadOnlyTooltip show={!canWrite}>
+        <ReadOnlyTooltip show={!canWrite} whole>
           <Button
             variant="primary"
             startContent={<Plus size={16} />}

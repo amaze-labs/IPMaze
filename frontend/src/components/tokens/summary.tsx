@@ -3,9 +3,20 @@ import { Trans, useTranslation } from "react-i18next";
 import { locale } from "@/i18n";
 import { countRead, countReadable, countWritten, does, hasArea, propertiesOf, type Catalogue, type Choice, type RecordAction } from "@/lib/tokenLimits";
 
-/** What the choice comes to, in words: the window's footer, and the line under
- *  a limited token in its list (`short`: without what later versions add). */
-export function LimitsSummary({ catalogue, choice, short = false }: { catalogue: Catalogue; choice: Choice; short?: boolean }) {
+/** The same in a few words: beside the closed limits, and in the list. */
+export function BriefLimits({ catalogue, choice }: { catalogue: Catalogue; choice: Choice }) {
+  const { t } = useTranslation("tokenLimits");
+  if (choice === null) return t("limit.everything");
+  const all = propertiesOf(catalogue);
+  return t(catalogue.readOnly ? "limit.reads" : "limit.readsAndWrites", {
+    shown: countRead(choice, all),
+    total: all.length,
+    written: countWritten(choice, all),
+  });
+}
+
+/** What the choice comes to, in words: the window's footer. */
+export function LimitsSummary({ catalogue, choice }: { catalogue: Catalogue; choice: Choice }) {
   const { t } = useTranslation("tokenLimits");
   const b = { b: <span className="font-medium text-foreground" /> };
   if (choice === null) {
@@ -41,7 +52,7 @@ export function LimitsSummary({ catalogue, choice, short = false }: { catalogue:
         components={b}
       />
       {records && ` ${records}`}
-      {!short && ` ${t("summary.later")}`}
+      {` ${t("summary.later")}`}
     </>
   );
 }

@@ -190,6 +190,10 @@ nothing else. Make a personal `ipmz_…` one in *Settings → API tokens*, or a
 workspace service account's `ipmzt_…` one with the role `manager`. A token with no
 limits works too, but could change everything.
 
+A service account can also be
+[kept to its site](../../docs/authentication.md#service-tokens-kept-to-some-sites):
+with both choices it reports there and nowhere else.
+
 A personal token also reports for a site of a shared workspace, where you are an
 admin or a manager. It needs no `X-Tenant-ID` header: the site says which
 workspace it is.

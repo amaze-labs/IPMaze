@@ -14,7 +14,7 @@ import { updateInterface } from "@/api/endpoints/interfaces";
 import { listSites } from "@/api/endpoints/sites";
 import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -47,6 +47,7 @@ import { hostUplinks } from "@/lib/uplinks";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 import { usePageTitle } from "@/lib/pageTitle";
 import i18n from "@/i18n";
+import { hides } from "@/lib/hidden";
 
 const NO_LABELS: Label[] = [];
 const NO_CLUSTERS: Cluster[] = [];
@@ -106,7 +107,7 @@ export function HostDetailsPage() {
   const { hostId } = useParams<{ hostId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const { canChange } = useSiteAccess();
 
   // `/hosts`, keeping the site scope the user came from.
   const [params] = useSearchParams();
@@ -201,7 +202,7 @@ export function HostDetailsPage() {
     [rows]
   );
   const connectedInterfaceIds = useMemo(
-    () => new Set(rows.flatMap((r) => r.interfaces.filter((i) => i.cabled_to || i.wifi).map((i) => i.id))),
+    () => new Set(rows.flatMap((r) => r.interfaces.filter((i) => i.cabled_to || i.wifi || hides(i, "cabled_to")).map((i) => i.id))),
     [rows]
   );
   const appliances = useMemo(() => appliancesQuery.data ?? [], [appliancesQuery.data]);
@@ -209,7 +210,7 @@ export function HostDetailsPage() {
     const s = new Set<string>(airPortIds(appliances));
     for (const a of appliances) {
       for (const l of a.links) {
-        s.add(l.port_id);
+        if (l.port_id) s.add(l.port_id);
         if (l.peer_port_id) s.add(l.peer_port_id);
       }
     }
@@ -240,7 +241,7 @@ export function HostDetailsPage() {
         owner?.links.find((l) => l.peer_interface_id === iface.id) ??
         appliances.flatMap((a) => a.links).find((l) => l.peer_interface_id === iface.id);
       const ownerId = owner?.id ?? appliances.find((a) => a.ports.some((p) => p.id === link?.port_id))?.id;
-      if (!link || !ownerId) throw new Error(t("detailPage.portNotFound"));
+      if (!link?.port_id || !ownerId) throw new Error(t("detailPage.portNotFound"));
       return unlinkPort(ownerId, link.port_id);
     },
     onSuccess: () => {
@@ -300,7 +301,7 @@ export function HostDetailsPage() {
         row={row}
         siteName={siteLabel}
         backHref={hostsHref}
-        canWrite={canWrite}
+        canWrite={canChange(row.id)}
         onEdit={openEdit}
         onDelete={() => {
           // read again: the dialog names the Internet lines that go with it
@@ -364,7 +365,7 @@ export function HostDetailsPage() {
               <InterfaceActions
                 iface={iface}
                 hostKind={row.kind}
-                canWrite={canWrite}
+                canWrite={canChange(iface.id)}
                 onConnect={setConnectIface}
                 onDisconnect={(i) => setUnplugging({ kind: "cable", iface: i })}
                 onDetach={(i, bridgeInterfaceId) => setUnplugging({ kind: "bridge", iface: i, bridgeInterfaceId })}

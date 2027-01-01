@@ -7,6 +7,7 @@ import { listAppliances } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listSites } from "@/api/endpoints/sites";
 import type { NetworkAppliance } from "@/api/schemas";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { KIND_LABEL } from "@/components/appliances/parts";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { Button } from "@/components/ui/Button";
@@ -45,12 +46,13 @@ export function PickRecordDialog({
   // and one recorded meanwhile would go with it.
   const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, refetchOnMount: "always" });
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
+  const { canChange } = useSiteAccess();
   const [pickedId, setPickedId] = useState<string | null>(null);
 
   const options = useMemo(() => {
     const siteName = new Map(sitesQ.data?.map((s) => [s.id, s.name]));
     const detail = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
-    const hosts = (hostsQ.data ?? []).map((h): Option => ({
+    const hosts = (hostsQ.data ?? []).filter((h) => canChange(h.id)).map((h): Option => ({
       id: h.id,
       name: h.hostname,
       detail: detail(t("pick.host"), siteName.get(h.site_id ?? ""), ...h.interfaces.map((i) => i.ip)),
@@ -59,7 +61,7 @@ export function PickRecordDialog({
     // An unmanaged one has no address (#529), a cloud component no management
     // one (#717): there is nowhere to add this.
     const appliances = (appliancesQ.data ?? [])
-      .filter((a) => a.managed && !isCloudKind(a.kind))
+      .filter((a) => a.managed && !isCloudKind(a.kind) && canChange(a.id))
       .map((a): Option => ({
         id: a.id,
         name: a.name,
@@ -67,7 +69,7 @@ export function PickRecordDialog({
         record: { kind: "appliance", appliance: a },
       }));
     return [...hosts.sort(byName), ...appliances.sort(byName)];
-  }, [hostsQ.data, appliancesQ.data, sitesQ.data, t]);
+  }, [hostsQ.data, appliancesQ.data, sitesQ.data, canChange, t]);
   const loading = hostsQ.isLoading || appliancesQ.isLoading;
   const picked = options.find((o) => o.id === pickedId);
   const reading = picked?.record.kind === "appliance" && appliancesQ.isFetching;

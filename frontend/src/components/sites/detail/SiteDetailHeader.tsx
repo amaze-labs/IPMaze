@@ -17,7 +17,8 @@ export interface SiteDetailHeaderProps {
   site: Site;
   /** The site's overview row: adds the `5 nets · 13%` and `N full` chips. */
   overview?: SiteOverview;
-  canWrite: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
   onEdit: () => void;
   onDelete: () => void;
   isDeleting?: boolean;
@@ -83,7 +84,8 @@ function SiteThumb({ site }: { site: Site }) {
 export function SiteDetailHeader({
   site,
   overview,
-  canWrite,
+  canEdit,
+  canDelete,
   onEdit,
   onDelete,
   isDeleting,
@@ -188,16 +190,16 @@ export function SiteDetailHeader({
         </div>
 
         <div className="flex shrink-0 gap-2">
-          <ReadOnlyTooltip show={!canWrite}>
-            <Button variant="outline" size="sm" isDisabled={!canWrite} onPress={onEdit} startContent={<Pencil size={13} />}>
+          <ReadOnlyTooltip show={!canEdit} whole>
+            <Button variant="outline" size="sm" isDisabled={!canEdit} onPress={onEdit} startContent={<Pencil size={13} />}>
               {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
-          <ReadOnlyTooltip show={!canWrite}>
+          <ReadOnlyTooltip show={!canDelete} whole>
             <Button
               variant="danger-soft"
               size="sm"
-              isDisabled={!canWrite}
+              isDisabled={!canDelete}
               isLoading={isDeleting}
               onPress={onDelete}
               startContent={<Trash2 size={13} />}

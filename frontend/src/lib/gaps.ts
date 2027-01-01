@@ -6,10 +6,12 @@
  * Every check is ONE place: the page lists them, the Home counts the
  * objects they name.
  */
+import { endHidden } from "@/lib/hostConnections";
 import type { ApplianceOverview, HostOverview, Wifi, WifiOverview } from "@/api/schemas";
 import i18n, { locale } from "@/i18n";
 import { isCloudKind } from "@/lib/cloud";
 import { applianceIp } from "@/lib/appliances";
+import { nodesHidden } from "@/lib/hostTree";
 
 export interface GapItem {
   /** Unique within its check (a React key). */
@@ -117,7 +119,7 @@ export function computeGaps(
       kind: "host",
       count: (count) => i18n.t("common:counts.vms", { count }),
       items: hostItems((h) =>
-        h.kind === "virtual" && h.parent_host_ids.length === 0 && !atCloud(h) ? i18n.t("gaps:detail.noEligibleNode") : null
+        h.kind === "virtual" && h.parent_host_ids.length === 0 && !nodesHidden(h) && !atCloud(h) ? i18n.t("gaps:detail.noEligibleNode") : null
       ),
     },
     {
@@ -152,7 +154,7 @@ export function computeGaps(
       kind: "host",
       count: (count) => i18n.t("common:counts.hosts", { count }),
       items: hostItems((h) =>
-        h.kind === "physical" && !atCloud(h) && !h.interfaces.some((i) => i.cabled_to || i.wifi || i.uplink)
+        h.kind === "physical" && !atCloud(h) && !h.interfaces.some((i) => i.cabled_to || i.wifi || i.uplink || endHidden(i))
           ? h.interfaces.length === 0
             ? i18n.t("gaps:detail.noInterfaces")
             : i18n.t("gaps:detail.noCableNoWifi")
@@ -187,7 +189,7 @@ export function computeGaps(
       kind: "appliance",
       count: (count) => i18n.t("common:counts.appliances", { count }),
       items: appliances
-        .filter((a) => a.virtual && a.parent_host_ids.length === 0 && !atCloud(a))
+        .filter((a) => a.virtual && a.parent_host_ids.length === 0 && !nodesHidden(a) && !atCloud(a))
         .map((a) => ({ key: a.id, name: a.name, href: `/appliances/${a.id}`, detail: i18n.t("gaps:detail.noEligibleNode") }))
         .sort(byName),
     },

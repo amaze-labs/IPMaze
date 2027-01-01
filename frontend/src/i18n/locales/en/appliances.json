@@ -174,6 +174,7 @@
   "legend": {
     "toHost": "to a host",
     "toAppliance": "to an appliance",
+    "cantSee": "to something you can't see",
     "overAir": "over the air",
     "free": "free",
     "radio": "radio",
@@ -225,6 +226,47 @@
     "poe": "PoE of these ports",
     "poeTakes": "One of these ports takes PoE, so it can't supply it.",
     "apply": "Apply"
+  },
+  "vlans": {
+    "untagged": "Untagged",
+    "tagged": "Tagged",
+    "untaggedField": "Untagged VLAN",
+    "taggedField": "Tagged VLANs",
+    "all": "All VLANs",
+    "allHint": "Every VLAN, the ones added later too.",
+    "notRecorded": "Not recorded",
+    "placeholder": "ID or range: 40, 60-65",
+    "remove": "Remove {{vlan}}",
+    "untaggedInvalid": "One VLAN, from 1 to 4094.",
+    "taggedInvalid": "IDs and ranges from 1 to 4094, such as 20, 60-65.",
+    "both": "VLAN {{vlan}} is recorded both untagged and tagged.",
+    "wan": "The provider's VLANs, not this site's: they show no network name.",
+    "lag": "Saved on every port of <lag>{{name}}</lag>: {{ports}}.",
+    "group": {
+      "title": "VLANs of these ports",
+      "lagToo": "Also {{ports}}: the ports of a LAG have the same VLANs.",
+      "differ": "They differ",
+      "leftAlone": "Left as they are.",
+      "clearAll_one": "Clear it on {{count}} port",
+      "clearAll_other": "Clear on all {{count}}",
+      "clears_one": "Clears the untagged VLAN of {{count}} port.",
+      "clears_other": "Clears the untagged VLAN of {{count}} ports.",
+      "way": {
+        "add": "Add",
+        "remove": "Remove",
+        "set": "Set"
+      },
+      "will": {
+        "add_one": "Adds {{list}} to {{count}} port. The VLANs it has stay.",
+        "add_other": "Adds {{list}} to {{count}} ports. The VLANs they have stay.",
+        "remove_one": "Takes {{list}} off {{count}} port. The others stay.",
+        "remove_other": "Takes {{list}} off {{count}} ports. The others stay.",
+        "set_one": "{{count}} port will have only {{list}}.",
+        "set_other": "{{count}} ports will have only {{list}}.",
+        "clear_one": "Clears the tagged VLANs of {{count}} port.",
+        "clear_other": "Clears the tagged VLANs of {{count}} ports."
+      }
+    }
   },
   "connect": {
     "hostFallback": "host",
@@ -357,6 +399,14 @@
       "cabled": "A port has a cable or is in a bond: disconnect them first, or the save is refused.",
       "drops": "Saving removes where it runs and the bridges of its interfaces."
     }
+  },
+  "duplicate": {
+    "action": "Duplicate",
+    "title": "Duplicate appliance",
+    "labels": "Copy the port labels",
+    "labelsHint": "Untick it if they name what is plugged in: the new appliance has nothing connected.",
+    "notCopied": "Addresses, cables, bonds and Internet lines are not copied.",
+    "notCopiedVirtual": "Addresses, Internet lines and where it runs are not copied."
   },
   "list": {
     "loadError": "Couldn't load the appliances",

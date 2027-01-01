@@ -23,6 +23,7 @@ import { ClustersPage } from "@/pages/ClustersPage";
 import { WifisPage } from "@/pages/WifisPage";
 import { WifiDetailsPage } from "@/pages/WifiDetailsPage";
 import { LabelsPage } from "@/pages/LabelsPage";
+import { PersonalSettingsPage } from "@/pages/PersonalSettingsPage";
 import { WorkspaceSettingsPage } from "@/pages/WorkspaceSettingsPage";
 // Code-split: React Flow + elkjs are heavy and only this page needs them,
 // so they ship in their own chunk instead of bloating the main bundle.
@@ -85,6 +86,7 @@ export default function App() {
         ))}
         <Route path="/found" element={<FoundPage />} />
         <Route path="/gaps" element={<GapsPage />} />
+        <Route path="/workspaces/personal" element={<PersonalSettingsPage />} />
         <Route path="/workspaces/:tenantId" element={<WorkspaceSettingsPage />} />
         <Route
           path="/infrastructure"

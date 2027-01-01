@@ -52,6 +52,7 @@ body:
         - Network scanner
         - MazeDNS sync
         - Ansible inventory plugin
+        - Windows DHCP sync
         - Documentation
         - Not sure
     validations:

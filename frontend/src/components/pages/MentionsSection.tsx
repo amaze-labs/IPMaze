@@ -1,15 +1,14 @@
 import { lazy, Suspense, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { NotebookText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { twMerge } from "tailwind-merge";
 
-import { listPages, PAGES_KEY } from "@/api/endpoints/pages";
 import type { Page } from "@/api/schemas";
 import { eyebrow, Section } from "@/components/common/Section";
 import type { PageLink } from "@/lib/pageLinks";
 import { mentionsOf, plainText, type Mention } from "@/lib/pageText";
+import { usePages } from "./usePages";
 import { useRecords } from "./useRecords";
 
 const PageMarkdownLine = lazy(() => import("./PageMarkdown").then((m) => ({ default: m.PageMarkdownLine })));
@@ -26,7 +25,7 @@ const LINES = 5;
  */
 export function MentionsSection({ link, plain, className }: { link: PageLink; plain?: boolean; className?: string }) {
   const { t } = useTranslation(["pages", "common"]);
-  const pages = useQuery({ queryKey: PAGES_KEY, queryFn: listPages }).data;
+  const pages = usePages().data;
   const { kind, id } = link;
   const hits = useMemo(
     () => (pages ?? []).filter((p) => kind !== "page" || p.id !== id).flatMap((page) => {

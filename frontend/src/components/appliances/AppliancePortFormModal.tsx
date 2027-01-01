@@ -40,6 +40,8 @@ import { poeFields } from "@/lib/poe";
 import { isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import type { PublicAddressesHandle } from "@/components/common/PublicAddressesField";
+import { VlanFields } from "@/components/appliances/PortVlans";
+import { hasVlans, parseVlans, vlanDraft, vlanWrite, type VlanDraft, type VlanNames } from "@/lib/vlans";
 import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
 
@@ -51,7 +53,13 @@ interface AppliancePortFormModalProps {
   applianceName?: string;
   // Parent appliance kind — gates the "WAN" role, which only routers may use.
   applianceKind: ApplianceKind;
+  /** An unmanaged one tags nothing (#632). */
+  managed: boolean;
   siteId: string;
+  /** What the site's VLANs are called. */
+  vlanNames: VlanNames;
+  /** The LAG the port is in, with its ports: they have the same VLANs. */
+  bond?: { name: string; ports: string };
   /** The port to edit; null while closed. There is no "new port" here: the
    *  front-panel layout is where ports are added and removed (#177). */
   port: (AppliancePort & { uplink?: Uplink | null }) | null;
@@ -73,6 +81,7 @@ const FormSchema = z.object({
   // A port supplies PoE or takes it, never both (#634), and which standard.
   poe: z.enum(POE_WAYS),
   poeStandard: z.enum(["af", "at", "bt3", "bt4", "passive", "unknown"]),
+  vlans: z.custom<VlanDraft>(),
   // The Internet line of a WAN port (#361).
   uplink: z.custom<UplinkDraft>(),
 });
@@ -87,6 +96,7 @@ const emptyForm = (): FormValues => ({
   role: "access",
   poe: "none",
   poeStandard: "unknown",
+  vlans: vlanDraft(),
   uplink: uplinkDraft(null),
 });
 
@@ -98,6 +108,7 @@ const fromPort = (p: AppliancePort & { uplink?: Uplink | null }): FormValues => 
   role: p.role,
   poe: p.poe ? "supplies" : p.poe_needed ? "takes" : "none",
   poeStandard: (p.poe ? p.poe_standard : p.poe_needed) ?? "unknown",
+  vlans: vlanDraft(p),
   uplink: uplinkDraft(p.uplink),
 });
 
@@ -107,7 +118,10 @@ export function AppliancePortFormModal({
   applianceId,
   applianceName,
   applianceKind,
+  managed,
   siteId,
+  vlanNames,
+  bond,
   port,
 }: AppliancePortFormModalProps) {
   const { t } = useTranslation(["appliances", "common"]);
@@ -152,6 +166,7 @@ export function AppliancePortFormModal({
   const role = watch("role");
   const uplink = watch("uplink");
   const cellular = isCellularMedia(media);
+  const vlansShown = (managed && !cellular) || (!!port && hasVlans(port));
   // A cellular modem is a WAN port, and WAN is router-only.
   const mediaOptions = PORT_MEDIA.filter((m) => !isCellularMedia(m) || applianceKind === "router" || m === port?.media);
 
@@ -175,11 +190,20 @@ export function AppliancePortFormModal({
         // An access point's need is on the appliance, never on a port.
         ...(applianceKind === "ap" ? {} : { poe_needed: values.poe === "takes" ? values.poeStandard : null }),
       };
+      // Each sent only when it changed: on a LAG it reaches the other ports
+      // too, and what they have in the field left alone stays.
+      const vlans = vlansShown ? vlanWrite(values.vlans) : null;
+      const newVlans = {
+        ...(vlans && vlans.untagged_vlan !== (port!.untagged_vlan ?? null) ? { untagged_vlan: vlans.untagged_vlan } : {}),
+        ...(vlans && vlans.tagged_vlans !== (port!.tagged_vlans ?? null) ? { tagged_vlans: vlans.tagged_vlans } : {}),
+      };
       // The uplink is a WAN port's (#361): dropped with the save that ends it
       // (#567: a refused save keeps it), written after the port when it is one.
       const keep = values.role === "wan" && values.uplink.recorded;
       const saved = await updateAppliancePort(applianceId, port!.id, {
         ...body,
+        ...newVlans,
+        ...(bond && Object.keys(newVlans).length > 0 ? { whole_bond: true } : {}),
         ...(port!.uplink && !keep ? { remove_uplink: true } : {}),
       });
       if (keep) {
@@ -230,6 +254,10 @@ export function AppliancePortFormModal({
             <form
               id="port-form"
               onSubmit={handleSubmit((values) => {
+                if (vlansShown && !vlanWrite(values.vlans)) {
+                  setValue("vlans", { ...values.vlans, bad: parseVlans(values.vlans.typed) === null });
+                  return;
+                }
                 // What is still typed in the address field counts too.
                 const list = addresses.current?.commit();
                 if (list === null) return;
@@ -433,6 +461,16 @@ export function AppliancePortFormModal({
                       </>
                     )}
                   </div>
+
+                  {vlansShown && (
+                    <Controller
+                      control={control}
+                      name="vlans"
+                      render={({ field }) => (
+                        <VlanFields value={field.value} onChange={field.onChange} names={vlanNames} wan={role === "wan"} bond={bond} />
+                      )}
+                    />
+                  )}
 
                   {port?.uplink && !(role === "wan" && uplink.recorded) && (
                     <p className="text-xs">

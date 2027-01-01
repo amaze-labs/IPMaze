@@ -49,6 +49,12 @@ These are deliberate and documented, not vulnerabilities:
   isn't there is refused. They can also send a false scan. That shows differences
   that aren't there, or hides real ones, until the next true report: no record
   changes until a person confirms it.
+- An access [kept to some sites](docs/authentication.md#access-to-some-sites)
+  hides records, not that something is there: a port whose other end is hidden
+  is shown as connected, an address held by a hidden record as taken, a name
+  used elsewhere is refused as taken. Descriptions and notes are shown as they
+  are written, and may name other sites. A hidden record's name, address or id
+  that does come out, or a change to one, is a vulnerability: report it.
 - The addresses an API token is used from are as true as the proxy in front:
   with `FORWARDED_ALLOW_IPS` set to `*`, a client chooses its own.
 - A [passkey](docs/authentication.md#passkeys) is one more way to sign in, it

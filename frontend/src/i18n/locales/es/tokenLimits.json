@@ -1,7 +1,8 @@
 {
   "title": {
-    "new": "Nuevo token",
-    "edit": "Qué puede hacer este token"
+    "newPersonal": "Nuevo token personal",
+    "newService": "Nuevo token de servicio",
+    "edit": "Editar token"
   },
   "view": {
     "label": "Vista",
@@ -11,11 +12,46 @@
     "json": "JSON"
   },
   "name": "Nombre",
-  "namePlaceholder": "Nombre (p. ej. home-agent)",
+  "namePlaceholder": "home-agent",
+  "namePlaceholderPersonal": "Mi portátil",
+  "note": {
+    "title": "Este token eres tú",
+    "body": "Quien lo tenga puede leer y modificar los mismos datos que tú, dentro de los límites de abajo, sin tu contraseña ni la verificación en dos pasos. Lo que modifica en un espacio compartido se registra a tu nombre, y deja de funcionar en un espacio de trabajo cuando sales de él.",
+    "service": "Para un servicio o un script del que depende el equipo, usa un <anchor>token de servicio de {{name}}</anchor>.",
+    "serviceOfAny": "Para un servicio o un script del que depende el equipo, usa un token de servicio de <links></links>.",
+    "tenant": "Este token pertenece a {{name}}, no a una persona: sigue funcionando cuando alguien se va, y el registro de auditoría lo muestra con su propio nombre."
+  },
   "access": {
     "label": "Acceso",
     "read": "Lectura",
-    "write": "Lectura y escritura"
+    "write": "Lectura y escritura",
+    "readWrite": "Lectura y escritura",
+    "fixed": "Solo lectura. Para escribir, crea un token nuevo."
+  },
+  "worksIn": {
+    "label": "Funciona en",
+    "only": "Solo estos espacios de trabajo",
+    "onlyOne": "Solo {{name}}",
+    "every": "Todos los espacios de trabajo que puedo abrir",
+    "everyHint": "También a los que te unas más adelante",
+    "emptied": "Ya no funciona en ninguna parte: no estás en ninguno de los espacios a los que estaba limitado. Elige uno para volver a usarlo."
+  },
+  "expiry": {
+    "label": "Caducidad",
+    "never": "Nunca",
+    "days30": "30 días",
+    "days90": "90 días",
+    "year": "1 año",
+    "date": "Elegir fecha",
+    "dateAria": "Fecha de caducidad",
+    "stopsOn": "Deja de funcionar el {{date}}",
+    "endOfDay": "Deja de funcionar al final de ese día"
+  },
+  "limit": {
+    "title": "Limitar lo que puede ver",
+    "everything": "Todo",
+    "reads": "Lee {{shown}} de {{total}} propiedades",
+    "readsAndWrites": "Lee {{shown}} de {{total}} propiedades, escribe {{written}}"
   },
   "purpose": "¿Para qué es?",
   "purposes": {
@@ -51,6 +87,11 @@
     "custom": "Personalizado"
   },
   "editHint": "Los cambios se aplican desde la próxima petición del token. El token sigue siendo el mismo.",
+  "lower": {
+    "title": "¿Hacer <mono>{{name}}</mono> de solo lectura?",
+    "body": "El token sigue funcionando para leer; desde ahora se rechaza toda escritura. Para volver a lectura y escritura hace falta un token nuevo.",
+    "confirm": "Hacer de solo lectura"
+  },
   "oftenPrivate": "A menudo privado",
   "usuallyNeeded": "Normalmente necesario",
   "kinds": {
@@ -234,20 +275,31 @@
     "nothing": "Elige al menos un área."
   },
   "list": {
-    "edit": "Qué puede hacer",
-    "editToken": "Qué puede hacer {{name}}"
+    "edit": "Editar {{name}}",
+    "expired": "Caducado",
+    "everyWorkspace": "Todos los espacios de trabajo",
+    "nowhere": "Ya en ninguna parte",
+    "neverExpires": "No caduca",
+    "expiresOn": "Caduca el {{date}}",
+    "expiresToday": "Caduca hoy",
+    "expiresIn_one": "Caduca en {{count}} día",
+    "expiresIn_other": "Caduca en {{count}} días",
+    "expiredOn": "Caducó el {{date}}",
+    "usedToday": "Usado hoy",
+    "usedYesterday": "Usado ayer",
+    "usedOn": "Usado el {{date}}",
+    "service": "Un servicio o un script del que depende el equipo necesita un token que no sea de una persona: <anchor>tokens de servicio de {{name}}</anchor>.",
+    "serviceOfAny": "Un servicio o un script del que depende el equipo necesita un token que no sea de una persona: tokens de servicio de <links></links>."
   },
   "create": "Crear token",
   "loadFailed": "No se pudo cargar lo que puede hacer un token.",
   "createFailed": "No se pudo crear el token.",
-  "saveFailed": "No se pudo guardar lo que puede hacer el token.",
+  "saveFailed": "No se pudo guardar el token.",
   "reset": "Volver a «{{purpose}}»",
   "undo": "Deshacer los cambios",
   "usage": {
     "created": "Creado el {{date}}",
     "never": "Nunca usado",
-    "last": "Último uso {{when}}",
-    "lastFrom": "Último uso {{when}} desde <mono>{{ip}}</mono>",
     "whereFrom": "Desde dónde se usa {{name}}",
     "loadFailed": "No se pudieron cargar las direcciones.",
     "loading": "Cargando direcciones…",

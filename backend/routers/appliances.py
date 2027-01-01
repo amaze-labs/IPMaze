@@ -26,12 +26,14 @@ from uuid import UUID
 
 from typing import Optional
 
+import vlan_ranges
 from fastapi import APIRouter, Depends, Query
 from api_errors import api_error, from_value_error
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import lock_row, lock_rows
+from db_types import ids_in
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     CLOUD_ADDRESS_KINDS,
@@ -43,6 +45,7 @@ from models import (
     validate_unmanaged,
     ApplianceAddress,
     ApplianceAddressRead,
+    ApplianceDuplicate,
     ApplianceLink,
     ApplianceLinkCreate,
     ApplianceLinkRead,
@@ -53,6 +56,7 @@ from models import (
     AppliancePortRead,
     AppliancePortUpdate,
     AppliancePortsPoe,
+    AppliancePortsVlans,
     ApplianceRead,
     ApplianceWifi,
     HostLink,
@@ -83,6 +87,7 @@ from routers._appliance_addresses import (
     replace_addresses,
     validate_management_address,
 )
+from routers._appliance_copy import copy_appliance
 from routers._appliance_placement import (
     hold_nodes,
     load_parent_ids,
@@ -151,8 +156,8 @@ def _links_for_ports(
     return session.exec(
         select(ApplianceLink).where(
             or_(
-                ApplianceLink.port_id.in_(port_ids),
-                ApplianceLink.peer_port_id.in_(port_ids),
+                ids_in(session, ApplianceLink.port_id, port_ids),
+                ids_in(session, ApplianceLink.peer_port_id, port_ids),
             )
         )
     ).all()
@@ -168,20 +173,20 @@ def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) 
     ports: dict[UUID, list[AppliancePort]] = {i: [] for i in ids}
     owner: dict[UUID, UUID] = {}
     for p in session.exec(
-        select(AppliancePort).where(AppliancePort.appliance_id.in_(ids)).order_by(AppliancePort.number)
+        select(AppliancePort).where(ids_in(session, AppliancePort.appliance_id, ids)).order_by(AppliancePort.number)
     ).all():
         ports[p.appliance_id].append(p)
         owner[p.id] = p.appliance_id
     wifis: dict[UUID, list[UUID]] = {i: [] for i in ids}
     for appliance_id, wifi_id in session.exec(
-        select(ApplianceWifi.appliance_id, ApplianceWifi.wifi_id).where(ApplianceWifi.appliance_id.in_(ids))
+        select(ApplianceWifi.appliance_id, ApplianceWifi.wifi_id).where(ids_in(session, ApplianceWifi.appliance_id, ids))
     ).all():
         wifis[appliance_id].append(wifi_id)
     # Every link with one of the ports on EITHER endpoint: on both appliances
     # when it joins two of them, once when both ends are on one. By subquery:
     # the ports can be more than a statement takes parameters.
     links: dict[UUID, list[ApplianceLink]] = {i: [] for i in ids}
-    ours = select(AppliancePort.id).where(AppliancePort.appliance_id.in_(ids))
+    ours = select(AppliancePort.id).where(ids_in(session, AppliancePort.appliance_id, ids))
     for ln in session.exec(
         select(ApplianceLink).where(or_(ApplianceLink.port_id.in_(ours), ApplianceLink.peer_port_id.in_(ours)))
     ).all():
@@ -336,10 +341,13 @@ def _assert_wan_allowed(appliance: NetworkAppliance, role: str | None) -> None:
 
 
 def _refuse_on_virtual(appliance: NetworkAppliance, values: dict) -> None:
-    """A virtual appliance's port is a virtual NIC (#584): no speed, media or
-    PoE there, and no MAC or bridge on a front panel's port. Saying none is
-    always fine."""
-    if appliance.virtual and any(values.get(k) for k in ("speed", "media", "poe", "poe_standard", "poe_needed")):
+    """A virtual appliance's port is a virtual NIC (#584): no speed, media,
+    PoE or VLANs there (its VLAN is its bridge's), and no MAC or bridge on a
+    front panel's port. Saying none is always fine."""
+    if appliance.virtual and any(
+        values.get(k)
+        for k in ("speed", "media", "poe", "poe_standard", "poe_needed", "untagged_vlan", "tagged_vlans")
+    ):
         raise api_error("port_virtual")
     if not appliance.virtual and any(values.get(k) for k in ("mac", "bridge_interface_ids")):
         raise api_error("appliance_not_virtual")
@@ -630,6 +638,44 @@ def create_appliance(
             include={"parent_host_ids", "parent_host_id"}, exclude_unset=True,
         ))
 
+    session.commit()
+    session.refresh(db)
+    return _serialize_appliance(session, db)
+
+
+@router.post(
+    "/api/appliances/{appliance_id}/duplicate", status_code=201, response_model=ApplianceRead, tags=["appliances"]
+)
+def duplicate_appliance(
+    appliance_id: UUID,
+    payload: ApplianceDuplicate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """A new appliance like this one: its kind, model, description and
+    settings, its front panel, its ports with their settings and VLANs, the
+    Wi-Fis it broadcasts. At the same site unless `site_id` says another;
+    without the ports' labels when `copy_labels` is false.
+
+    Not copied: addresses and MACs, cables, bonds, Internet lines, a wireless
+    uplink, the nodes and bridges of a virtual one, `external_source` and
+    `external_id`. A cloud component can't be duplicated (409). A caller who
+    can't read or write all that is copied is refused (403)."""
+    require_write(ctx)
+    while True:
+        original = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+        if is_cloud_kind(original.kind):
+            raise api_error("appliance_cloud_duplicate")
+        found_at = original.site_id
+        site_id = payload.site_id or found_at
+        hold_site(session, ctx, site_id)
+        original = _held_appliance(session, ctx, appliance_id)
+        if original.site_id == found_at:
+            break
+        # Moved meanwhile, wherever the copy goes: look again at whether they
+        # see it (`_start_again` in `site_access.py`), and hold its new site.
+        session.rollback()
+    db = copy_appliance(session, ctx, original, name=payload.name, site_id=site_id, labels=payload.copy_labels)
     session.commit()
     session.refresh(db)
     return _serialize_appliance(session, db)
@@ -946,7 +992,8 @@ def update_port(
     ctx: RequestContext = Depends(get_context),
 ):
     """`bridge_interface_ids` (a virtual appliance's port) replaces the
-    bridges it is on, omitted or null keeps them."""
+    bridges it is on, omitted or null keeps them. `whole_bond` gives the VLANs
+    sent to every port of its bond."""
     require_write(ctx)
     hold_nodes(session, ctx, nodes_of_bridges(session, ctx, payload.bridge_interface_ids or ()))
     a = _held_appliance(session, ctx, appliance_id)
@@ -956,6 +1003,7 @@ def update_port(
     _refuse_on_virtual(a, data)
     bridge_ids = data.pop("bridge_interface_ids", None)
     remove_uplink = data.pop("remove_uplink", False)
+    whole_bond = data.pop("whole_bond", False)
     _assert_wan_allowed(a, data.get("role", port.role))
     _assert_poe_needed_allowed(a, data.get("poe_needed"))
     # The intrinsic uplink keeps its identity (number 0, role uplink, no
@@ -1022,6 +1070,12 @@ def update_port(
         setattr(port, key, value)
 
     session.add(port)
+    vlans = {k: data[k] for k in ("untagged_vlan", "tagged_vlans") if k in data}
+    if whole_bond and vlans and port.bond_id is not None:
+        for member in session.exec(select(AppliancePort).where(AppliancePort.bond_id == port.bond_id)).all():
+            for key, value in vlans.items():
+                setattr(member, key, value)
+            session.add(member)
     if bridge_ids is not None:
         write_port_bridges(session, ctx, a, port, bridge_ids)
     session.commit()
@@ -1059,6 +1113,47 @@ def update_ports_poe(
                 raise from_value_error(error)
         port.poe = payload.poe
         port.poe_standard = payload.poe_standard
+        session.add(port)
+    session.commit()
+    session.refresh(a)
+    return _serialize_appliance(session, a)
+
+
+@router.put(
+    "/api/appliances/{appliance_id}/ports-vlans",
+    response_model=ApplianceRead,
+    tags=["appliances"],
+)
+def update_ports_vlans(
+    appliance_id: UUID,
+    payload: AppliancePortsVlans,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Change the VLANs of a group of ports (#632). What is omitted stays as
+    each port has it. The tagged ones are set (`tagged_vlans`), added to what
+    each port has (`add_tagged`) or taken off it (`remove_tagged`), one of the
+    three. All or nothing: a port of another appliance is a 404, with nothing
+    written."""
+    require_write(ctx)
+    a = _held_appliance(session, ctx, appliance_id)
+    if a.virtual:
+        raise api_error("appliance_virtual", name=a.name)
+    by_id = {p.id: p for p in _ports_for_appliance(session, a.id)}
+    add, remove = vlan_ranges.parse(payload.add_tagged or ""), vlan_ranges.parse(payload.remove_tagged or "")
+    for port_id in set(payload.port_ids):
+        port = by_id.get(port_id)
+        if port is None:
+            raise api_error("port_not_found")
+        if "untagged_vlan" in payload.model_fields_set:
+            port.untagged_vlan = payload.untagged_vlan
+        if "tagged_vlans" in payload.model_fields_set:
+            port.tagged_vlans = payload.tagged_vlans
+        elif add or remove:
+            tagged = vlan_ranges.to_text((vlan_ranges.parse(port.tagged_vlans or "") | add) - remove)
+            if tagged and len(tagged) > vlan_ranges.VLAN_RANGES_MAX:
+                raise api_error("vlan_ranges_too_long", max_length=vlan_ranges.VLAN_RANGES_MAX)
+            port.tagged_vlans = tagged
         session.add(port)
     session.commit()
     session.refresh(a)

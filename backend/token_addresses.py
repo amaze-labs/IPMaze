@@ -18,6 +18,7 @@ from sqlmodel import Session, delete, select
 
 import audit
 from api_errors import api_error
+from db_types import ids_in
 from models import (
     ApplianceAddress, AppliancePort, Host, Interface, NetworkAppliance, Site, TenantToken, TokenAddress,
     TokenAddressMatch, TokenAddressRead, Vip,
@@ -114,7 +115,7 @@ def last_used_from(session: Session, tokens: Iterable) -> dict[UUID, str]:
     column = _column(tokens[0])
     rows = session.exec(
         select(column, TokenAddress.ip)
-        .where(column.in_([t.id for t in tokens]), TokenAddress.last_seen_at >= _oldest_kept())
+        .where(ids_in(session, column, [t.id for t in tokens]), TokenAddress.last_seen_at >= _oldest_kept())
         .order_by(TokenAddress.last_seen_at)
     ).all()
     return dict(rows)

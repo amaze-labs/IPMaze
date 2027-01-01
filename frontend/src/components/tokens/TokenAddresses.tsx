@@ -1,7 +1,5 @@
-import { useState } from "react";
 import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { ChevronDown } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import type { TokenAddress } from "@/api/schemas";
@@ -14,56 +12,10 @@ const PROXY_GUIDE = "https://github.com/amaze-labs/IPMaze/blob/main/docs/install
 
 const ago = (at: string) => formatDistanceToNow(new Date(at), { addSuffix: true, locale: dateFnsLocale() });
 
-type AddressesQuery = UseQueryOptions<TokenAddress[]>;
+export type AddressesQuery = UseQueryOptions<TokenAddress[]>;
 
-/** When a token was made and last used, and from where (#688): the last
- *  address in the line, all of them one click away. */
-export function TokenUsage({
-  token,
-  addresses,
-}: {
-  token: { name: string; created_at: string; last_used_at: string | null; last_used_from?: string | null };
-  addresses: AddressesQuery;
-}) {
-  const { t } = useTranslation("tokenLimits");
-  const [open, setOpen] = useState(false);
-  const { created_at, last_used_at, last_used_from } = token;
-  return (
-    <div className="mt-1 text-[11px] text-default-500">
-      <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span>{t("usage.created", { date: format(new Date(created_at), "PP", { locale: dateFnsLocale() }) })}</span>
-        {last_used_at === null ? (
-          <span>{t("usage.never")}</span>
-        ) : (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-label={t("usage.whereFrom", { name: token.name })}
-            onClick={() => setOpen(!open)}
-            className="inline-flex items-center gap-1 rounded-md text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
-          >
-            <span>
-              {last_used_from ? (
-                <Trans
-                  t={t}
-                  i18nKey="usage.lastFrom"
-                  values={{ when: ago(last_used_at), ip: last_used_from }}
-                  components={{ mono: <span className="break-all font-mono" /> }}
-                />
-              ) : (
-                t("usage.last", { when: ago(last_used_at) })
-              )}
-            </span>
-            <ChevronDown size={12} aria-hidden className={cn("shrink-0 transition-transform", !open && "-rotate-90")} />
-          </button>
-        )}
-      </p>
-      {open && <Addresses query={addresses} />}
-    </div>
-  );
-}
-
-function Addresses({ query }: { query: AddressesQuery }) {
+/** The addresses a token was used from (#688), the last one first. */
+export function TokenAddresses({ query }: { query: AddressesQuery }) {
   const { t } = useTranslation("tokenLimits");
   const { data, isError } = useQuery(query);
   if (isError) return <p className="mt-2 text-danger">{t("usage.loadFailed")}</p>;

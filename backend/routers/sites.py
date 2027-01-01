@@ -7,9 +7,11 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import and_
 from sqlmodel import Session, delete as sql_delete, func, select
 
+import site_access
 from account_schedule import refuse_if_read_only
 from api_errors import api_error, from_value_error
 from db_lock import lock_row, lock_rows
+from db_types import ids_in
 from models import (
     next_site_color,
     ROLE_VIEWER,
@@ -24,6 +26,7 @@ from models import (
     SiteSpeedtestRead,
     SiteUpdate,
     TenantMembership,
+    current,
     split_public_address,
     validate_site_position,
 )
@@ -55,22 +58,42 @@ router = APIRouter(dependencies=[Depends(get_context)])
 # ownership/membership; a service-account (ipmzt_) caller is matched by its
 # bound tenant. This keeps the agent working after a site is moved into a
 # tenant, and lets a tenant token report for that tenant's sites.
+def _refuse_other_workspace(site: Site, ctx: RequestContext) -> None:
+    """403 when the caller's token is kept to workspaces that aren't the
+    site's (#741): with no `X-Tenant-ID`, nothing before this knew which one
+    the call is about."""
+    if ctx.kept is not None and not ctx.kept.allows(site.tenant_id):
+        raise api_error("token_workspace_not_allowed")
+
+
+def _in_reach(session: Session, site: Site, ctx: RequestContext, who=None) -> bool:
+    """Whether a caller kept to some sites (#742) is kept to this one too:
+    `who` is the membership found here, when the request named no workspace."""
+    access = ctx.sites if who is None else site_access.access_of(session, who)
+    return access is None or site.id in access.site_ids
+
+
 def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
     # Service-account token: scoped to exactly its tenant's sites.
     if ctx.service_account_id is not None:
-        return site.tenant_id is not None and site.tenant_id == ctx.tenant_id
+        return site.tenant_id is not None and site.tenant_id == ctx.tenant_id and _in_reach(session, site, ctx)
     # User caller: a personal site they own, OR a site in a tenant they
     # belong to (independent of any active X-Tenant-ID header).
     if site.tenant_id is None:
-        return site.user_id == ctx.user_id
+        if site.user_id != ctx.user_id:
+            return False
+        _refuse_other_workspace(site, ctx)
+        return True
     membership = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == site.tenant_id,
             TenantMembership.user_id == ctx.user_id,
+            current(),
         )
     ).first()
-    if membership is None:
+    if membership is None or not _in_reach(session, site, ctx, membership):
         return False
+    _refuse_other_workspace(site, ctx)
     # Found by membership, not through get_context's X-Tenant-ID branch:
     # the workspace's MFA policy has to be held here too (#451).
     require_workspace_mfa(
@@ -95,7 +118,7 @@ def require_site_writable(
     read_only = api_error("read_only_role")
     # Service-account token: bound to one tenant; its role rides on ctx.
     if ctx.service_account_id is not None:
-        if site.tenant_id is None or site.tenant_id != ctx.tenant_id:
+        if site.tenant_id is None or site.tenant_id != ctx.tenant_id or not _in_reach(session, site, ctx):
             raise not_found
         if ctx.role == ROLE_VIEWER:
             raise read_only
@@ -104,16 +127,19 @@ def require_site_writable(
     if site.tenant_id is None:
         if site.user_id != ctx.user_id:
             raise not_found
+        _refuse_other_workspace(site, ctx)
         return
     # User caller, tenant site: membership on THAT tenant, viewer rejected.
     membership = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == site.tenant_id,
             TenantMembership.user_id == ctx.user_id,
+            current(),
         )
     ).first()
-    if membership is None:
+    if membership is None or not _in_reach(session, site, ctx, membership):
         raise not_found
+    _refuse_other_workspace(site, ctx)
     require_workspace_mfa(  # (#451)
         session, site.tenant_id, ctx.user_id, signed_in_with=ctx.signed_in_with
     )
@@ -236,7 +262,7 @@ def _latest_speedtests_by_site(
             SiteSpeedtest.site_id.label("site_id"),
             func.max(SiteSpeedtest.measured_at).label("measured_at"),
         )
-        .where(SiteSpeedtest.site_id.in_(site_ids))
+        .where(ids_in(session, SiteSpeedtest.site_id, site_ids))
         .group_by(SiteSpeedtest.site_id)
         .subquery()
     )

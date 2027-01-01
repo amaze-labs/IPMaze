@@ -25,10 +25,11 @@ from sqlmodel import Session, select
 import mailer
 from api_errors import api_error
 from dependencies import auth_config
-from models import TenantInvitation, User, normalize_email_address, normalize_mailable_email_address
+from models import TenantInvitation, User, has_ended, normalize_email_address, normalize_mailable_email_address
 
 TTL = dt.timedelta(days=7)
 _MAX_IDENTIFIER = 254
+_SITES_IN_MAIL = 10
 
 
 def new_token() -> str:
@@ -84,6 +85,13 @@ def resolve(session: Session, identifier: str, smtp: bool) -> Resolution:
             # and never a 500 — that would tell the admin it exists.
             email = None
     return Resolution(user, email or None, False)
+
+
+def refuse_if_access_ended(inv: TenantInvitation) -> None:
+    """The invitation is still good, the access it gives is not (#742): said,
+    so that they ask for another one."""
+    if has_ended(inv.access_ends_at):
+        raise api_error("invitation_access_ended")
 
 
 def is_email_invitation(inv: TenantInvitation) -> bool:
@@ -143,6 +151,8 @@ def email_text(
     link: str,
     has_account: bool,
     can_sign_up: bool = False,
+    access_ends_at: Optional[dt.datetime] = None,
+    site_names: Optional[list[str]] = None,
 ) -> tuple[str, str]:
     """`has_account`: the invitation is bound to an account (a username
     invitation). An email invitation never says whether the address has
@@ -154,6 +164,15 @@ def email_text(
         action = "Open this link to accept or decline:"
     else:
         action = "Open this link to sign in and join, or to create your account:"
+    if access_ends_at is not None:
+        # In UTC, and said: the reader's time zone isn't known here.
+        end = access_ends_at.astimezone(dt.timezone.utc)
+        first += f" Your access to the workspace ends on {end.day} {end:%B %Y at %H:%M} UTC."
+    if site_names is not None:
+        # A mail isn't the place for a long list; the app has it.
+        names = ", ".join(mailer.one_line(n) for n in site_names[:_SITES_IN_MAIL])
+        more = len(site_names) - _SITES_IN_MAIL
+        first += f" You will see only these sites: {names}{f' and {more} more' if more > 0 else ''}."
     body = (
         f"{first}\n\n{action}\n{link}\n\n"
         "It expires in 7 days. If you weren't expecting it, ignore this email."

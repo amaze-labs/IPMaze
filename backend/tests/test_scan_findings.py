@@ -700,7 +700,9 @@ def test_scope(user_client, make_client, workspace):  # noqa: F811
     assert len(bob.get("/api/scans", headers=named).json()) == 1
     r = bob.delete(path, headers=named)
     assert (r.status_code, code(r)) == (403, "read_only_role")
-    for c in (carol, bob, user_client):  # in their own Personal
+    # Bob has no Personal: he joined before choosing one (#735).
+    assert (bob.get("/api/scans").status_code, bob.get(path).status_code) == (409, 409)
+    for c in (carol, user_client):  # in their own Personal
         assert c.get("/api/scans").json() == []
         for r in (c.get(path), c.delete(path)):
             assert (r.status_code, code(r)) == (404, "network_not_found")

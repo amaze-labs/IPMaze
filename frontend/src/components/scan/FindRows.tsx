@@ -5,9 +5,11 @@ import { useTranslation } from "react-i18next";
 
 import { SCANS_KEY } from "@/api/endpoints/scans";
 import type { Scan, ScanFinding, ScanParty } from "@/api/schemas";
+import { useSiteAccess } from "@/auth/siteAccess";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 import { Button, buttonClass } from "@/components/ui/Button";
 import i18n, { locale } from "@/i18n";
-import { canIgnore, devicesOf, isPoolUnknown, makerOf, offers, partyPath, scanOf, shortIp } from "@/lib/scanFinds";
+import { canIgnore, devicesOf, isHiddenDevice, isPoolUnknown, makerOf, offers, partyPath, scanOf, shortIp } from "@/lib/scanFinds";
 import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 
 import { IgnoreDialog } from "./IgnoreDialog";
@@ -36,12 +38,12 @@ function wording(f: ScanFinding, poolApart: boolean): { what: string; details: s
       return said(t("what.macMissing"), f.macs.map((m) => [m.mac, m.vendor].filter(Boolean).join(" · ")).join(", "));
     case "address_changed": {
       const ip = f.recorded.map((r) => shortIp(r, f.ip)).join(", ");
-      return said(t("what.addressChanged"), t(f.pool === "inside" && !f.recorded_in_pool ? "detail.recordedAtNowInPool" : "detail.recordedAt", { ip }));
+      return said(t("what.addressChanged"), !!ip && t(f.pool === "inside" && !f.recorded_in_pool ? "detail.recordedAtNowInPool" : "detail.recordedAt", { ip }));
     }
     case "additional_address":
       return said(t("what.additionalAddress"), t("detail.additional"));
     case "address_not_recorded":
-      return said(t("what.addressNotRecorded"), t(f.devices.length > 1 ? "detail.sharedMac" : "detail.noAddress"));
+      return said(t("what.addressNotRecorded"), t(f.devices.length + (isHiddenDevice(f) ? 1 : 0) > 1 ? "detail.sharedMac" : "detail.noAddress"));
     case "different_device":
       return said(t("what.differentDevice"), t("detail.seen", { who: namesOf(f.devices) || seenAs(f) }));
     case "ip_conflict": {
@@ -64,16 +66,23 @@ function wording(f: ScanFinding, poolApart: boolean): { what: string; details: s
 function Who({ f }: { f: ScanFinding }) {
   const { t } = useTranslation("scan");
   const devices = devicesOf(f);
-  if (devices.length > 0) {
-    return devices.map((d, i) => {
-      const path = partyPath(d);
-      return (
-        <Fragment key={d.id ?? i}>
-          {i > 0 && ", "}
-          {path ? <Link to={path} className="font-mono hover:text-link">{d.name}</Link> : d.name}
-        </Fragment>
-      );
-    });
+  const hidden = isHiddenDevice(f);
+  if (devices.length > 0 || hidden) {
+    return (
+      <>
+        {devices.map((d, i) => {
+          const path = partyPath(d);
+          return (
+            <Fragment key={d.id ?? i}>
+              {i > 0 && ", "}
+              {path ? <Link to={path} className="font-mono hover:text-link">{d.name}</Link> : d.name}
+            </Fragment>
+          );
+        })}
+        {devices.length > 0 && hidden && ", "}
+        {hidden && <HiddenEnd />}
+      </>
+    );
   }
   if (f.kind === "ip_conflict") return <span className="text-default-500">{t("seen.several")}</span>;
   const maker = makerOf(f);
@@ -243,7 +252,10 @@ function FindRow({
   const { t } = useTranslation(["scan", "common"]);
   const { what, details } = wording(f, poolApart);
   const device = devicesOf(f)[0];
-  const offer = offers(f);
+  // A record also used where this access doesn't see isn't theirs to correct
+  // (#742). An interface they see is.
+  const { canChange } = useSiteAccess();
+  const offer = f.fix && f.fix.kind !== "interface" && !canChange(f.fix.appliance_id ?? f.fix.id) ? "open" : offers(f);
   const path = offer === "open" ? partyPath(device) : null;
   const correction = useCorrection(f, onCorrected);
   const to = f.ip && shortIp(f.ip, f.recorded[0] ?? null);

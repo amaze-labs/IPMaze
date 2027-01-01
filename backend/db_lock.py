@@ -13,6 +13,10 @@ from typing import Any
 from sqlalchemy import false, update
 from sqlmodel import Session, select
 
+# On the UPDATE that only takes SQLite's write lock: it matches no row, so the
+# gate of `site_access.py` has nothing to judge.
+CHANGES_NOTHING = "changes_nothing"
+
 
 def lock_row(session: Session, model: Any, row_id: Any, *, key_share: bool = False) -> None:
     """Hold `model`'s row `row_id` until this transaction ends.
@@ -29,7 +33,9 @@ def lock_row(session: Session, model: Any, row_id: Any, *, key_share: bool = Fal
     Rows the session loaded before the lock are not read again: query, or
     `session.refresh`, what the check needs."""
     if session.get_bind().dialect.name == "sqlite":
-        session.exec(update(model).where(false()).values(id=model.id).execution_options(synchronize_session=False))
+        session.exec(update(model).where(false()).values(id=model.id).execution_options(
+            synchronize_session=False, **{CHANGES_NOTHING: True},
+        ))
     else:
         session.exec(select(model.id).where(model.id == row_id).with_for_update(key_share=key_share))
 

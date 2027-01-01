@@ -20,7 +20,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/common/Segmented";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { airUplink, broadcasts, peerLabel, uplinkPort } from "@/lib/appliances";
+import { airUplink, broadcasts, peerLabel, uplinkPort, peerHidden } from "@/lib/appliances";
 import { typeAndSpeed } from "@/lib/portMedia";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 import { interfaceLabel } from "@/lib/interfaces";
@@ -148,7 +148,7 @@ export function ConnectPortModal({
       return t("connect.apWireless", { path: way.join(" → ") });
     }
     const up = uplinkPort(a);
-    return up?.peer ? t("connect.apCabled", { peer: peerLabel(up.peer) }) : t("card.uplinkNotConnected");
+    return up?.peer ? t("connect.apCabled", { peer: peerLabel(up.peer) }) : t(a.ports.some(peerHidden) ? "common:cantSee" : "card.uplinkNotConnected");
   };
 
   const interfaceWhere = useInterfaceWhere(networks);

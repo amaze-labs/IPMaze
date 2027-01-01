@@ -35,7 +35,8 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
   can be limited to part of the data, an Ansible inventory and an `ssh_config`
   generated from a label, JSON export and import of the whole workspace.
 - **Teams** — local accounts with passkeys and optional TOTP, or single sign-on through
-  OIDC; shared workspaces with admin / manager / viewer roles and an audit log.
+  OIDC; shared workspaces with owner / admin / manager / viewer
+  roles and an audit log.
 - **Light footprint** — one container, SQLite by default (PostgreSQL
   optional), installable as a PWA that still reads the workspace when the
   server is down.
@@ -85,7 +86,7 @@ is open by default precisely so that this works. Once you are in, set
 `REGISTRATION_ENABLED=false` in `.env` and run `docker compose up -d` again if
 nobody else should sign up.
 
-Want to look around first? *Settings → Data → Backup & restore → Import* the
+Want to look around first? *Manage workspace → Backup → Import* (in the workspace switcher) the
 [demo workspace](docs/demo-workspace.json) — the data in the screenshots above.
 Importing **replaces** the current workspace, so do it on an empty one.
 
@@ -109,6 +110,7 @@ API with an API token. None is needed: the app is complete without them.
 | [Network scanner](integrations/scanner/README.md) | Scans your networks with ARP, those behind a router with ping and TCP, and sends IPMaze what answered. IPMaze shows what differs from the records, and you register, correct or ignore each device. |
 | [MazeDNS](integrations/mazedns/README.md) | Publishes hosts, appliances and VIPs as local DNS records. |
 | [Ansible inventory plugin](integrations/ansible/README.md) | Gives Ansible the hosts that carry a label, read at every run. Not a container: one file, copied next to your playbooks. |
+| [Windows DHCP sync](integrations/windows-dhcp/README.md) | Records DHCP scopes and reservations, from segmented networks too. Not a container: two PowerShell scripts. |
 
 ## Documentation
 

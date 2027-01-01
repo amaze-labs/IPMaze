@@ -176,6 +176,7 @@
   "legend": {
     "toHost": "verso un host",
     "toAppliance": "verso un apparato",
+    "cantSee": "verso qualcosa che non puoi vedere",
     "overAir": "via radio",
     "free": "libera",
     "radio": "radio",
@@ -230,6 +231,47 @@
     "poe": "PoE di queste porte",
     "poeTakes": "Una di queste porte riceve PoE, quindi non può fornirlo.",
     "apply": "Applica"
+  },
+  "vlans": {
+    "untagged": "Untagged",
+    "tagged": "Tagged",
+    "untaggedField": "VLAN untagged",
+    "taggedField": "VLAN tagged",
+    "all": "Tutte le VLAN",
+    "allHint": "Ogni VLAN, anche quelle aggiunte in seguito.",
+    "notRecorded": "Non registrata",
+    "placeholder": "ID o intervallo: 40, 60-65",
+    "remove": "Rimuovi {{vlan}}",
+    "untaggedInvalid": "Una sola VLAN, da 1 a 4094.",
+    "taggedInvalid": "ID e intervalli da 1 a 4094, ad esempio 20, 60-65.",
+    "both": "La VLAN {{vlan}} è registrata sia untagged sia tagged.",
+    "wan": "Le VLAN del provider, non quelle di questo sito: non mostrano il nome di una rete.",
+    "lag": "Salvate su ogni porta di <lag>{{name}}</lag>: {{ports}}.",
+    "group": {
+      "title": "VLAN di queste porte",
+      "lagToo": "Anche {{ports}}: le porte di un LAG hanno le stesse VLAN.",
+      "differ": "Sono diverse",
+      "leftAlone": "Restano come sono.",
+      "clearAll_one": "Svuota su {{count}} porta",
+      "clearAll_other": "Svuota su tutte e {{count}}",
+      "clears_one": "Toglie la VLAN untagged da {{count}} porta.",
+      "clears_other": "Toglie la VLAN untagged da {{count}} porte.",
+      "way": {
+        "add": "Aggiungi",
+        "remove": "Rimuovi",
+        "set": "Imposta"
+      },
+      "will": {
+        "add_one": "Aggiunge {{list}} a {{count}} porta. Le VLAN che ha restano.",
+        "add_other": "Aggiunge {{list}} a {{count}} porte. Le VLAN che hanno restano.",
+        "remove_one": "Toglie {{list}} da {{count}} porta. Le altre restano.",
+        "remove_other": "Toglie {{list}} da {{count}} porte. Le altre restano.",
+        "set_one": "{{count}} porta avrà solo {{list}}.",
+        "set_other": "{{count}} porte avranno solo {{list}}.",
+        "clear_one": "Toglie le VLAN tagged da {{count}} porta.",
+        "clear_other": "Toglie le VLAN tagged da {{count}} porte."
+      }
+    }
   },
   "connect": {
     "hostFallback": "host",
@@ -362,6 +404,14 @@
       "cabled": "Una porta ha un cavo o è in un bond: scollegali prima, altrimenti il salvataggio viene rifiutato.",
       "drops": "Salvando si rimuovono i nodi su cui gira e i bridge delle interfacce."
     }
+  },
+  "duplicate": {
+    "action": "Duplica",
+    "title": "Duplica apparato",
+    "labels": "Copia le etichette delle porte",
+    "labelsHint": "Togli la spunta se dicono cosa è collegato: al nuovo apparato non è collegato nulla.",
+    "notCopied": "Indirizzi, cavi, bond e linee Internet non vengono copiati.",
+    "notCopiedVirtual": "Indirizzi, linee Internet e nodi su cui gira non vengono copiati."
   },
   "list": {
     "loadError": "Impossibile caricare gli apparati",

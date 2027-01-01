@@ -6,8 +6,9 @@ import type { HostOverview } from "@/api/schemas";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { eyebrow, Section } from "@/components/common/Section";
-import { currentNodeId } from "@/lib/hostTree";
+import { currentNodeId, nodesHidden } from "@/lib/hostTree";
 import { HostAddresses } from "@/components/hosts/parts/HostAddresses";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 import {
   ClusterRefChip,
   KindIcon,
@@ -170,7 +171,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
               note={node.id === currentId && n > 1 ? <CurrentMark /> : undefined}
             />
           ))}
-          {n > 1 && <HaChip n={n} unknown={currentId === null} />}
+          {nodesHidden(row) ? <HiddenEnd className="text-xs" /> : n > 1 && <HaChip n={n} unknown={currentId === null} />}
           {derived && (
             <span className="inline-flex items-center gap-1.5 text-xs text-default-400">
               <Trans

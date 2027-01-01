@@ -29,7 +29,7 @@ export function LabelListPane(p: LabelListPaneProps) {
           title={t("common:entities.labels")}
           count={listCount(p.labels.length, p.total, false)}
           action={
-            <ReadOnlyTooltip show={!p.canWrite}>
+            <ReadOnlyTooltip show={!p.canWrite} whole>
               <Button
                 size="sm"
                 variant="outline"

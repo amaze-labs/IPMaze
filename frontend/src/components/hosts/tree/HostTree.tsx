@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CircleDashed, Folder, Layers, MapPin, Shuffle } from "lucide-react";
 import { SiteBand } from "@/components/common/SiteBand";
@@ -6,13 +6,13 @@ import { SiteBand } from "@/components/common/SiteBand";
 import type { HostOverview, SiteColor } from "@/api/schemas";
 import { eyebrow, section } from "@/components/common/Section";
 import type { TreeNode } from "@/lib/hostTree";
-import { isPhone, useRowWindow } from "@/lib/useRowWindow";
+import { useRowWindow } from "@/lib/useRowWindow";
 import { HostInlinePanel } from "../HostInlinePanel";
 import { addressLineCount } from "../parts/HostAddresses";
 import type { HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
 import { ROLE_META } from "@/lib/hostRoles";
-import { Caret, Guides, HEAD_GRID, HostTreeRow, ROW_GRID, rowDescribedBy, type RowFrame } from "./HostTreeRow";
+import { Caret, Guides, HEAD_GRID, HostTreeRow, ROW_GRID, TREE_COLUMNS_MIN, rowDescribedBy, type RowFrame } from "./HostTreeRow";
 import { TREE_KEY_ATTR, useTreeKeyboard, type TreeItemInfo } from "./useTreeKeyboard";
 
 export interface HostTreeProps {
@@ -30,7 +30,7 @@ export interface HostTreeProps {
   /** Site id → name, the resolver `HostInlinePanel` takes. */
   siteNameById: SiteNameOf;
   density: "comfortable" | "compact";
-  canWrite: boolean;
+  canChange: (id: string) => boolean;
   onEdit: (row: HostOverview) => void;
   /** Host whose editor is waiting on its pickers (its pencil spins). */
   editPendingId: string | null;
@@ -69,7 +69,7 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
       name = (
         <>
           <span className="truncate text-[13px] font-semibold text-foreground">{node.name}</span>
-          <span className="hidden md:inline text-xs text-default-400 whitespace-nowrap">{t("tree.noCluster")}</span>
+          <span className="hidden @2xl:inline text-xs text-default-400 whitespace-nowrap">{t("tree.noCluster")}</span>
         </>
       );
       agg = hosts(node.hosts) + (vms ? ` · ${vmCount(vms)}` : "");
@@ -106,7 +106,7 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
     <div
       data-row
       onClick={frame.hasChildren ? frame.onToggle : undefined}
-      className={`${ROW_GRID} border-b border-foreground/[0.05] px-3 md:pl-4 ${frame.hasChildren ? "cursor-pointer" : ""} ${
+      className={`${ROW_GRID} border-b border-foreground/[0.05] px-3 @2xl:pl-4 ${frame.hasChildren ? "cursor-pointer" : ""} ${
         node.type === "site" ? "bg-content2 hover:bg-content2/80" : "hover:bg-foreground/[0.03]"
       } [:focus-visible>&]:ring-1 [:focus-visible>&]:ring-inset [:focus-visible>&]:ring-primary/60`}
     >
@@ -117,13 +117,13 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
         {name}
         {pill !== null && <span className={countPill}>{pill}</span>}
         {node.type === "site" && (
-          <span className="md:hidden ml-auto font-mono text-[11px] text-default-400 whitespace-nowrap">{agg}</span>
+          <span className="@2xl:hidden ml-auto font-mono text-[11px] text-default-400 whitespace-nowrap">{agg}</span>
         )}
       </div>
-      <div className={`hidden md:flex items-center min-w-0 pr-2 ${frame.dimmed ? "opacity-50" : ""}`}>
+      <div className={`hidden @2xl:flex items-center min-w-0 pr-2 ${frame.dimmed ? "opacity-50" : ""}`}>
         <span className="truncate font-mono text-[11px] text-default-400">{agg}</span>
       </div>
-      <div className="hidden md:block" />
+      <div className="hidden @2xl:block" />
     </div>
   );
 }
@@ -150,12 +150,12 @@ interface TreeRow extends TreeItemInfo, Ctx {
 const ROOT: Ctx = { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false, band: null };
 
 /** A row's height before it is measured, as `HostTreeRow` lays it out: one
- *  20px line per address, beside the name from `md` up, under it on phones. */
-function rowHeight(row: TreeRow, compact: boolean, phone: boolean): number {
+ *  20px line per address, beside the name where the tree has its columns, under it where it doesn't. */
+function rowHeight(row: TreeRow, compact: boolean, narrow: boolean): number {
   const name = compact ? 29 : 33;
   if (row.node.type !== "host") return name;
   const lines = compact ? 1 : addressLineCount(row.node.host);
-  return phone ? name + lines * 20 + 8 : name + (lines - 1) * 20;
+  return narrow ? name + lines * 20 + 8 : name + (lines - 1) * 20;
 }
 
 /**
@@ -237,8 +237,19 @@ export function HostTree(props: HostTreeProps) {
   );
   const { tabbableKey, onKeyDown, onFocus, onBlur } = useTreeKeyboard({ items, parents, containerRef, onToggle, onActivate });
 
-  const phone = isPhone();
-  const estimate = useCallback((i: number) => rowHeight(items[i], compact, phone), [items, compact, phone]);
+  // The rows' own breakpoint, read off the tree as their container query does.
+  const [narrow, setNarrow] = useState(false);
+  const empty = tree.length === 0;
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const read = () => setNarrow(el.clientWidth < TREE_COLUMNS_MIN);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [empty]);
+  const estimate = useCallback((i: number) => rowHeight(items[i], compact, narrow), [items, compact, narrow]);
   const { rows, after, windowed, rowRef } = useRowWindow({ keys, estimate, listRef: containerRef, keepKey: tabbableKey });
 
   const render = (it: TreeRow, index: number) => {
@@ -287,7 +298,7 @@ export function HostTree(props: HostTreeProps) {
             onTogglePanel={() => onTogglePanel(host.id)}
             onEdit={props.onEdit}
             editPending={props.editPendingId === host.id}
-            canWrite={props.canWrite}
+            canWrite={props.canChange(host.id)}
             tabbable={tabbableKey === n.key}
           />
         ) : (
@@ -300,7 +311,7 @@ export function HostTree(props: HostTreeProps) {
               hostsById={props.hostsById}
               siteName={props.siteNameById}
               onEdit={props.onEdit}
-              canWrite={props.canWrite}
+              canWrite={props.canChange(host.id)}
               editPending={props.editPendingId === host.id}
             />
           </div>
@@ -309,13 +320,13 @@ export function HostTree(props: HostTreeProps) {
     );
   };
 
-  if (tree.length === 0) return null;
+  if (empty) return null;
 
   return (
-    <div className={`${section} overflow-hidden`}>
+    <div className={`${section} @container overflow-hidden`}>
       <div
         aria-hidden
-        className={`hidden md:grid ${HEAD_GRID} h-[38px] items-center border-b border-foreground/[0.08] pl-4 pr-3 ${eyebrow}`}
+        className={`hidden @2xl:grid ${HEAD_GRID} h-[38px] items-center border-b border-foreground/[0.08] pl-4 pr-3 ${eyebrow}`}
       >
         <span>{t("treeView.head.path")}</span>
         <span>{t("treeView.head.addresses")}</span>

@@ -142,7 +142,7 @@ function NetworkDetail({
             isIconOnly
             size="sm"
             aria-label={t("detail.back")}
-            className="md:hidden shrink-0"
+            className="lg:hidden shrink-0"
             onPress={onBack}
           >
             <ArrowLeft size={18} />

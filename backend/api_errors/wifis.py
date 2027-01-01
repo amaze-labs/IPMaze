@@ -14,6 +14,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         422,
         "Wi-Fi passwords are not encrypted in this workspace: send the password itself",
     ),
+    "wifi_passwords_hidden": (403, "Your access doesn't include the Wi-Fi passwords"),
     # ---- routers/wifi_vault.py ---------------------------------------------
     "wifi_vault_not_enabled": (409, "Wi-Fi passwords are not encrypted in this workspace"),
     "wifi_vault_stale": (

@@ -39,7 +39,7 @@ from models import (
     is_wifi_secret,
 )
 from routers._scope import scope_list
-from routers._wifi_vault import get_vault, set_vault
+from routers._wifi_vault import get_vault, require_wifi_passwords, set_vault
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["wifis"])
 
@@ -127,7 +127,9 @@ def read_wifi_vault(
     """Whether this scope's Wi-Fi passwords are encrypted, and what a browser
     needs to derive the key and check a passphrase (salt, Argon2id
     parameters, verifier). Readable by every caller of the scope: it is
-    useless without the passphrase."""
+    useless without the passphrase. Except an access kept to some sites (#742)
+    that doesn't read the passwords."""
+    require_wifi_passwords(ctx)
     vault = get_vault(session, ctx)
     return WifiVaultState(enabled=bool(vault), vault=vault)
 

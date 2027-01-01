@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -27,7 +28,7 @@
       "hint": "Los miembros que inician sesión aquí con una contraseña no pueden abrir este espacio de trabajo hasta que activen la autenticación en dos pasos en Ajustes → Seguridad, o inicien sesión con una passkey en su lugar. Las cuentas con inicio de sesión único quedan en manos de su proveedor; los tokens de servicio siguen funcionando."
     },
     "invite": {
-      "title": "Invitar",
+      "title": "Añadir miembro",
       "send": "Enviar invitación",
       "sent": "Invitación enviada",
       "conflict": "Ya es miembro de este espacio de trabajo.",
@@ -38,12 +39,20 @@
     },
     "identifier": "Nombre de usuario o correo",
     "members": "Miembros",
+    "filter": {
+      "search": "Nombre, usuario, correo…",
+      "allRoles": "Todos los roles",
+      "anyAccess": "Todo acceso",
+      "sites": "Algunos sitios",
+      "ends": "Con fecha de fin",
+      "attention": "A revisar"
+    },
     "you": "(tú)",
     "roleFor": "Rol de {{username}}",
     "remove": "Quitar a {{username}}",
     "leave": {
       "title": "Salir de este espacio de trabajo",
-      "lastAdmin": "Eres el último admin — asciende a otra persona primero.",
+      "lastOwner": "Eres el único owner: nombra a otro o elimina el espacio de trabajo.",
       "hint": "Perderás el acceso a los recursos de este espacio de trabajo.",
       "button": "Salir del espacio",
       "confirmTitle": "¿Salir de {{name}}?",
@@ -53,15 +62,94 @@
       "title": "Convertir en personal",
       "hint": "Mueve todos los datos a tu espacio de trabajo personal y disuelve el espacio compartido. Requiere un espacio de trabajo personal vacío.",
       "confirmTitle": "¿Convertir {{name}} en personal?",
-      "confirmDescription": "Todos los datos de este espacio de trabajo se mueven a <b>tu espacio de trabajo personal</b> y luego se disuelve: <b>se quitan todos los demás miembros y se eliminan todos los tokens de cuentas de servicio</b>. Tu espacio de trabajo personal debe estar vacío antes. No se puede deshacer."
+      "confirmDescription": "Todos los datos de este espacio de trabajo se mueven a <b>tu espacio de trabajo personal</b> y luego se disuelve el espacio compartido: <b>se quitan todos los demás miembros y se eliminan todos los tokens de cuentas de servicio</b>. Tu espacio de trabajo personal debe estar vacío antes. No se puede deshacer.",
+      "tokens": "Los tokens personales limitados a este espacio de trabajo dejan de funcionar en él, y los que funcionan en tu espacio de trabajo personal podrán acceder a estos datos."
     },
     "delete": {
       "title": "Eliminar este espacio de trabajo",
       "hint": "Elimina de forma permanente el espacio de trabajo y todos sus recursos.",
       "button": "Eliminar espacio",
       "confirmTitle": "¿Eliminar {{name}}?",
-      "confirmDescription": "Esto elimina de forma permanente el espacio de trabajo y <b>todos los sitios, redes, hosts y demás recursos</b> que contiene. No se puede deshacer."
-    }
+      "confirmDescription": "Esto elimina de forma permanente el espacio de trabajo y <b>todos los sitios, redes, hosts y demás recursos</b> que contiene. No se puede deshacer.",
+      "othersLoseAccess_one": "{{count}} miembro más pierde el acceso.",
+      "othersLoseAccess_other": "{{count}} miembros más pierden el acceso.",
+      "exportFirst": "Guarda antes una copia",
+      "typeName": "Escribe el nombre del espacio de trabajo para confirmar"
+    },
+    "owner": {
+      "confirmTitle": "¿Hacer owner a {{name}}?",
+      "confirmDescription": "Podrá eliminar este espacio de trabajo y quitarte a ti.",
+      "confirm": "Hacer owner",
+      "new": "Nuevo owner",
+      "choose": "Elige un miembro",
+      "others": "También tiene otros owners: {{names}}."
+    },
+    "lastOwner": {
+      "description": "Eres el único owner de este espacio de trabajo, y siempre debe tener uno. Elige quién será el nuevo owner o elimina el espacio.",
+      "alone": "Eres el único miembro, así que nadie más puede ser owner. Invita antes a alguien o elimina el espacio de trabajo.",
+      "unavailable": "Ahora mismo ningún otro owner puede hacerse cargo de este espacio de trabajo. Elige uno nuevo o elimina el espacio.",
+      "unavailableAlone": "Ahora mismo ningún otro owner puede hacerse cargo de este espacio de trabajo y no hay más miembros que elegir. Invita antes a alguien o elimina el espacio.",
+      "canDelete": "Podrá eliminar este espacio de trabajo.",
+      "named": "{{name}} ya es owner, pero tú sigues teniendo tu rol aquí. Vuelve a intentar el último paso.",
+      "nameAndLeave": "Hacer owner y salir",
+      "nameAndChange": "Hacer owner y cambiar de rol",
+      "roleTitle": "¿Cambiar tu rol a {{role}}?",
+      "changeRole": "Cambiar de rol",
+      "orDelete": "O elimínalo para todos"
+    },
+    "membersLoadError": "No se han podido cargar los miembros."
+  },
+  "access": {
+    "ends": "Fin del acceso",
+    "lastDay": "Último día de acceso",
+    "leavesOn": "El {{date}}, {{name}} deja {{workspace}} automáticamente. Puedes cambiar la fecha hasta entonces.",
+    "theyLeaveOn": "El {{date}} deja {{workspace}} automáticamente",
+    "until": "Acceso hasta el {{date}}",
+    "endsToday": "El acceso termina hoy",
+    "endsIn_one": "El acceso termina en {{count}} día",
+    "endsIn_other": "El acceso termina en {{count}} días",
+    "button": "Acceso",
+    "for": "Acceso de {{username}}",
+    "title": "Qué puede ver {{name}}",
+    "context": "{{role}} de {{workspace}}",
+    "dropped": "El acceso de {{name}} ya no tiene fin.",
+    "yours": "Tu acceso a {{workspace}} termina el <b>{{date}}</b>.",
+    "droppedSites": "{{name}} ahora ve todos los sitios.",
+    "droppedBoth": "{{name}} ahora ve todos los sitios y su acceso ya no tiene fin.",
+    "seeing": "En {{workspace}} solo ves <b>{{sites}}</b>.",
+    "seeingNowhere": "Los sitios que podías ver en {{workspace}} ya no existen. Pide a un admin acceso a otro.",
+    "nowhereTitle": "Ahora mismo no tienes acceso a ningún sitio aquí",
+    "nowhereHint": "Un owner o un admin puede dártelo.",
+    "yoursEnds": "Tu acceso termina el <b>{{date}}</b>."
+  },
+  "sees": {
+    "label": "Puede ver",
+    "every": "Todo",
+    "everyHint": "Todos los sitios, y lo que no tiene sitio",
+    "only": "Solo estos sitios",
+    "noSites": "Este espacio de trabajo aún no tiene sitios.",
+    "wifiPasswords": "También las contraseñas Wi-Fi",
+    "emptied": "Los sitios a los que se limitaba este acceso ya no existen: no ve nada. Elige otros, o Todo.",
+    "summary": {
+      "sites_one": "{{sites}}, con sus redes, hosts, equipos y nombres Wi-Fi",
+      "sites_other": "{{sites}}, con sus redes, hosts, equipos y nombres Wi-Fi",
+      "changes": "Puede cambiar lo que está solo en los sitios elegidos. Lo que se usa también en otro sitio es de solo lectura",
+      "wifiPasswords": "Contraseñas Wi-Fi",
+      "otherSites": "Los demás sitios, y lo que no tiene sitio",
+      "administration": "Miembros, tokens, registro de auditoría y copia de seguridad",
+      "pages": "Páginas de documentación",
+      "seen": "Ve: ",
+      "unseen": "No ve: "
+    },
+    "freeText": "Las descripciones y las notas se muestran tal como están escritas: pueden nombrar otros sitios.",
+    "copies": "Lo que ya se leyó, copió o guardó sin conexión no se puede recuperar.",
+    "everySite": "Todos los sitios",
+    "nowhere": "No queda ningún sitio",
+    "onlyOne": "Solo {{name}}",
+    "some_one": "{{count}} sitio",
+    "some_other": "{{count}} sitios",
+    "invited": "Solo verás {{sites}}",
+    "invitedNowhere": "Los sitios de esta invitación ya no existen: no verás nada."
   },
   "backup": {
     "title": "Copia de seguridad y restauración",
@@ -76,18 +164,20 @@
     "noImport": "No hay ninguna importación preparada.",
     "confirmTitle": "¿Reemplazar todos los datos de {{name}}?",
     "confirmDescription": "Esto elimina de forma permanente <b>todos los sitios, redes, hosts y demás recursos</b> que hay en este espacio de trabajo y los reemplaza con el contenido del archivo. No se puede deshacer.",
-    "confirmLabel": "Reemplazar datos"
+    "confirmLabel": "Reemplazar datos",
+    "warnings": "Avisos de importación"
   },
   "tokens": {
-    "title": "Cuentas de servicio y tokens de API",
-    "intro": "Tokens de larga duración para automatización, CLIs y agentes. Cada uno actúa <b>solo en este espacio de trabajo</b>, como una cuenta de servicio — no como un usuario, y lee y modifica solo lo que elijas.",
+    "title": "Tokens de servicio",
+    "intro": "Para automatización, servicios y agentes. Cada uno pertenece a <b>este espacio de trabajo</b>, no a una persona: sigue funcionando cuando alguien se va, y el registro de auditoría lo muestra con su propio nombre.",
     "ready": "<b>{{name}}</b> está listo. Cópialo ahora — no volverás a verlo.",
     "copyKind": "token de {{name}}",
     "empty": "Aún no hay tokens. Crea uno arriba para que la automatización actúe en este espacio de trabajo.",
     "revoke": "Revocar {{name}}",
     "revokeTitle": "¿Revocar <mono>{{name}}</mono>?",
     "revokeDescription": "Cualquier automatización que use este token dejará de funcionar de inmediato. Los recursos que ya creó <b>no</b> se eliminan. No se puede deshacer.",
-    "revokeConfirm": "Revocar token"
+    "revokeConfirm": "Revocar token",
+    "loadError": "No se han podido cargar los tokens."
   },
   "audit": {
     "title": "Registro de auditoría",
@@ -166,5 +256,23 @@
     "submitTakeEmail": "Crear la cuenta y mover el correo",
     "decline": "Rechazar",
     "accept": "Aceptar"
+  },
+  "personal": {
+    "backupIntro": "Exporta una instantánea JSON de todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas de <b>tu espacio de trabajo personal</b> (los espacios de trabajo compartidos se respaldan desde sus propios ajustes). Importar <danger>reemplaza todo</danger> en tu espacio de trabajo personal — el archivo no contiene IDs reales, así que se puede compartir o mover entre cuentas sin riesgo.",
+    "replaceTitle": "¿Reemplazar todos tus datos?",
+    "replaceBody": "Esto <b>eliminará de forma permanente</b> todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas que tienes ahora, y los reemplazará con el contenido del archivo importado. Esta acción no se puede deshacer.",
+    "replaceConfirm": "Reemplazar todo",
+    "convertTitle": "Convertir en espacio compartido",
+    "convertHint": "Mueve todo lo de tu espacio de trabajo personal a un nuevo espacio de trabajo compartido donde serás owner — útil cuando un proyecto personal crece y quieres compartirlo. Tu espacio de trabajo personal desaparece. Los tokens limitados a tu espacio de trabajo personal dejan de funcionar.",
+    "convert": "Convertir en espacio compartido…",
+    "delete": "Eliminar todos los datos",
+    "deleteHint": "Elimina de forma permanente todos los sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres de <b>tu espacio de trabajo personal</b>. Tu espacio de trabajo y tu cuenta se mantienen, y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",
+    "deleted": "Todos los datos eliminados.",
+    "deleteTitle": "¿Eliminar todos los datos?",
+    "deleteBody": "Esto elimina de forma permanente <b>todos tus sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres personales</b>. Tu espacio de trabajo y tu cuenta se mantienen, y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",
+    "deleteConfirm": "Eliminar todo",
+    "remove": "Quitar el espacio de trabajo personal",
+    "removeHint": "Está vacío. Puedes volver a crearlo cuando quieras. Los tokens limitados a tu espacio de trabajo personal dejan de funcionar.",
+    "holdsData": "Tu espacio de trabajo personal contiene datos. Vacíalo primero."
   }
 }

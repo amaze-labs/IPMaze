@@ -263,6 +263,8 @@
   },
   "links": {
     "unknownSite": "Unknown site",
+    "anotherSite": "Another site",
+    "hiddenAddress": "hidden",
     "noOtherSite": "no other site",
     "title": "Links to other sites",
     "peerSites_one": "<mono>{{count}}</mono> peer site",

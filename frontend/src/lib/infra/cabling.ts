@@ -1,6 +1,6 @@
 import { isCellularMedia, type ApplianceOverview, type HostOverview, type OverviewPort, type PortPeer } from "@/api/schemas";
 import { isCloudKind } from "@/lib/cloud";
-import { airUplink, broadcasts, isAirPort, isCopper, peerLabel, portsInUse } from "@/lib/appliances";
+import { airUplink, broadcasts, isAirPort, isCopper, peerLabel, portsInUse, peerHidden } from "@/lib/appliances";
 import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, limitSub, textW, vlanColor } from "@/lib/infra/draw";
 import { BOXGAP, fanLevels, fanW, levelAmong, levelsH, levelY, placeFan, spareX, splitRows, stackFan, STUB, type CablingLayout, type FanBox, type Span, type TurnedWire } from "@/lib/infra/cablingFans";
@@ -1208,8 +1208,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
 /** A port as the appliance page draws it (FrontPanel, #215): its fill says
  *  what it is cabled to, a red border the WAN, an amber dot PoE, a cyan bar
  *  under it a LAG member, a dashed border an uplink over the air (#580). */
-function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id" | "media">, air = false) {
-  const fill = !p.peer ? COL.white : p.peer.kind === "appliance" ? COL.appl : COL.hostPort;
+function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id" | "media" | "_withheld">, air = false) {
+  const fill = peerHidden(p) ? COL.mute : !p.peer ? COL.white : p.peer.kind === "appliance" ? COL.appl : COL.hostPort;
   const wan = p.role === "wan";
   const look = air
     ? { strokeColor: COL.appl, strokeWidth: 2, strokeStyle: "dashed" as const, backgroundColor: COL.applBg }

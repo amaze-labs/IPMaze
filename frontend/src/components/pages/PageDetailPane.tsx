@@ -49,7 +49,7 @@ export function PageDetailPane({
     // Keyed by the page: another one starts from its top.
     <div key={page.id} className="flex min-h-0 flex-1 flex-col md:overflow-y-auto">
       <header className="flex flex-wrap items-center gap-3 border-b border-foreground/[0.06] px-4 pb-4 pt-5 sm:px-8">
-        <BackLink onClick={onBack} label={t("common:entities.documentation")} className="w-full md:hidden" />
+        <BackLink onClick={onBack} label={t("common:entities.documentation")} className="w-full lg:hidden" />
         <h2 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{page.title}</h2>
         <div className="flex gap-2">
           <ReadOnlyTooltip show={!canWrite}>

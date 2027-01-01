@@ -271,6 +271,8 @@
   },
   "links": {
     "unknownSite": "Неизвестная площадка",
+    "anotherSite": "Другая площадка",
+    "hiddenAddress": "скрыто",
     "noOtherSite": "других площадок нет",
     "title": "Связи с другими площадками",
     "peerSites_one": "<mono>{{count}}</mono> площадка-пир",

@@ -13,13 +13,16 @@ import { ApplianceKindIcon, PeerAddressView } from "@/components/appliances/part
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
-import { airUplink, isAirPort, peerAddress, peerLabel, radioWifis } from "@/lib/appliances";
+import { airUplink, isAirPort, peerAddress, peerLabel, radioWifis, peerHidden } from "@/lib/appliances";
 import { poeFields, poeLine, poeName, poeShort, poeSupply, suppliesPoe, takesPoe, type PoeSupply } from "@/lib/poe";
 import { portName } from "@/lib/ports";
 import { uplinkLine, uplinkRole } from "@/lib/uplinks";
 import { cn } from "@/lib/utils";
+import type { VlanNames } from "@/lib/vlans";
+import { PortsVlans, VlanRows } from "@/components/appliances/PortVlans";
 import { eyebrow } from "@/components/common/Section";
 import { Chip } from "@/components/common/Chip";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 
 type ApplianceBond = ApplianceOverview["bonds"][number];
 
@@ -93,7 +96,7 @@ function BondBox({
               >
                 {portName(p, a.kind)}
               </button>
-              {p.peer ? <PeerLink peer={p.peer} /> : <span className="text-default-400">{t("inspector.free")}</span>}
+              {p.peer ? <PeerLink peer={p.peer} /> : peerHidden(p) ? <HiddenEnd /> : <span className="text-default-400">{t("inspector.free")}</span>}
               {bond.mode === "active-backup" && i === 0 && (
                 <Chip uppercase className="ml-auto">
                   {t("inspector.primary")}
@@ -201,6 +204,7 @@ function PoeLine({ state, text }: { state: PoeState; text: string }) {
 export function PortInspector({
   a,
   port,
+  vlanNames,
   canWrite,
   onClose,
   onEdit,
@@ -213,6 +217,7 @@ export function PortInspector({
 }: {
   a: ApplianceOverview;
   port: OverviewPort | null;
+  vlanNames: VlanNames;
   canWrite: boolean;
   onClose: () => void;
   onEdit: () => void;
@@ -265,6 +270,7 @@ export function PortInspector({
               ? poeLine(poeSupply(port), true)
               : t("inspector.no")}
         </span>
+        <VlanRows managed={a.managed} port={port} names={vlanNames} />
       </div>
       {port.uplink && (
         <div className="flex flex-col gap-0.5 rounded-2xl border border-foreground/[0.1] px-3 py-2.5 text-[12.5px]">
@@ -320,6 +326,11 @@ export function PortInspector({
             />
           )}
         </div>
+      ) : peerHidden(port) ? (
+        <div className="flex flex-col gap-0.5 rounded-2xl border border-foreground/[0.12] px-3 py-2.5 text-[12.5px]">
+          <span className={eyebrow}>{t("inspector.connectedTo")}</span>
+          <HiddenEnd className="text-sm" />
+        </div>
       ) : (
         // On its Internet line, it is not free (#522): only the cable to the
         // modem is missing, and nothing asks for one.
@@ -331,9 +342,9 @@ export function PortInspector({
             {t("inspector.editPort")}
           </Button>
         </ReadOnlyTooltip>
-        <ReadOnlyTooltip show={!canWrite}>
-          {peer || air ? (
-            <Button variant="outline" size="sm" startContent={<Unplug size={13} />} isDisabled={!canWrite} onPress={onDisconnect}>
+        <ReadOnlyTooltip show={!canWrite || peerHidden(port)}>
+          {peer || air || peerHidden(port) ? (
+            <Button variant="outline" size="sm" startContent={<Unplug size={13} />} isDisabled={!canWrite || peerHidden(port)} onPress={onDisconnect}>
               {t("common:actions.disconnect")}
             </Button>
           ) : (
@@ -413,6 +424,7 @@ function PortsPoe({ a, ports, canWrite }: { a: ApplianceOverview; ports: Overvie
 export function SelectionInspector({
   a,
   ids,
+  vlanNames,
   canWrite,
   onClear,
   onRemove,
@@ -420,6 +432,7 @@ export function SelectionInspector({
 }: {
   a: ApplianceOverview;
   ids: string[];
+  vlanNames: VlanNames;
   canWrite: boolean;
   onClear: () => void;
   onRemove: (portId: string) => void;
@@ -451,6 +464,8 @@ export function SelectionInspector({
               </Chip>
             ) : p.peer ? (
               <PeerLink peer={p.peer} />
+            ) : peerHidden(p) ? (
+              <HiddenEnd />
             ) : (
               <span className="text-default-400">{t("inspector.free")}</span>
             )}
@@ -487,6 +502,7 @@ export function SelectionInspector({
         </Button>
       </ReadOnlyTooltip>
       <PortsPoe a={a} ports={picked} canWrite={canWrite} />
+      <PortsVlans a={a} ports={picked} names={vlanNames} canWrite={canWrite} />
     </div>
   );
 }

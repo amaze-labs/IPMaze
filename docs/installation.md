@@ -113,8 +113,8 @@ docker compose up -d
 Sign-up is then refused by the API and the page says to contact an
 administrator. To add someone later, open it again for the time it takes.
 
-Each account starts with its own **personal workspace**. To work on the same
-data with other people, create a shared workspace — see
+Each account chooses at its first sign-in: a **personal workspace** of its
+own, or a shared one to work on the same data with other people — see
 [Shared workspaces](authentication.md#shared-workspaces). With single sign-on
 (`AUTH_MODE=oidc`) there is no registration at all: accounts are created on
 first login, see [OIDC](authentication.md#single-sign-on-oidc).
@@ -302,7 +302,8 @@ Two independent ways, use both:
   ```
 
   With PostgreSQL, use `pg_dump` and `pg_restore`.
-- **A workspace export.** *Settings → Data → Backup & restore* downloads the
+- **A workspace export.** *Manage workspace → Backup* (or *Manage tenant →
+  Backup*), in the workspace switcher, downloads the
   whole current workspace as a JSON file (`GET /api/export`). It contains no
   internal IDs, so it can be imported into another account, another
   instance, or from SQLite into PostgreSQL. Import **replaces** the current
@@ -415,6 +416,11 @@ while IPMaze is open. Every page still asks the server first; only when the requ
 (IPMaze is stopped, or the network to it is down) does the page show the
 saved copy, with a banner saying how old it is. It is read-only: changes need
 the server. Other workspaces are kept only for the pages you opened in them.
+
+With IPMaze open in several tabs of one browser, one of them refreshes the copy
+for all. When the server is slow to answer, it is asked for one thing at a time:
+a large workspace may take a few minutes. **Settings → Offline** says how old
+the copy is and about how much space it takes.
 
 The copy needs HTTPS (or `localhost`), like the app install itself, and holds
 what the pages show, Wi-Fi passwords included. Signing out deletes it (it is

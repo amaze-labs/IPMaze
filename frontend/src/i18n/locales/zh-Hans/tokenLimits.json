@@ -1,7 +1,8 @@
 {
   "title": {
-    "new": "新建令牌",
-    "edit": "此令牌能做什么"
+    "newPersonal": "新建个人令牌",
+    "newService": "新建服务令牌",
+    "edit": "编辑令牌"
   },
   "view": {
     "label": "视图",
@@ -11,11 +12,46 @@
     "json": "JSON"
   },
   "name": "名称",
-  "namePlaceholder": "名称（例如 home-agent）",
+  "namePlaceholder": "home-agent",
+  "namePlaceholderPersonal": "我的笔记本电脑",
+  "note": {
+    "title": "此令牌就是你本人",
+    "body": "持有它的人无需你的密码或双因素验证，即可在下方限制范围内读取和修改你能访问的数据。它在共享工作区中所做的修改会记在你的名下；你离开某个工作区后，它在那里就不再有效。",
+    "service": "对于团队依赖的服务或脚本，请使用 <anchor>{{name}} 的服务令牌</anchor>。",
+    "serviceOfAny": "对于团队依赖的服务或脚本，请使用以下工作区的服务令牌：<links></links>。",
+    "tenant": "此令牌属于 {{name}}，而不属于某个人：有人离开后它仍然有效，审计日志中显示的是它自己的名称。"
+  },
   "access": {
     "label": "访问权限",
     "read": "只读",
-    "write": "读写"
+    "write": "读写",
+    "readWrite": "读写",
+    "fixed": "只读。如需写入，请新建令牌。"
+  },
+  "worksIn": {
+    "label": "适用范围",
+    "only": "仅限这些工作区",
+    "onlyOne": "仅 {{name}}",
+    "every": "我能打开的所有工作区",
+    "everyHint": "包括你以后加入的工作区",
+    "emptied": "已无处可用：你已不在它所限定的任何工作区中。选择一个工作区即可再次使用。"
+  },
+  "expiry": {
+    "label": "有效期",
+    "never": "永不",
+    "days30": "30 天",
+    "days90": "90 天",
+    "year": "1 年",
+    "date": "选择日期",
+    "dateAria": "到期日期",
+    "stopsOn": "将于 {{date}} 失效",
+    "endOfDay": "在当天结束时失效"
+  },
+  "limit": {
+    "title": "限制它能看到的内容",
+    "everything": "全部",
+    "reads": "可读取 {{total}} 个属性中的 {{shown}} 个",
+    "readsAndWrites": "可读取 {{total}} 个属性中的 {{shown}} 个，写入 {{written}} 个"
   },
   "purpose": "用途是什么？",
   "purposes": {
@@ -51,6 +87,11 @@
     "custom": "自定义"
   },
   "editHint": "修改从该令牌的下一次请求起生效。令牌本身不变。",
+  "lower": {
+    "title": "将 <mono>{{name}}</mono> 设为只读？",
+    "body": "令牌仍可用于读取；从现在起它的所有写操作都会被拒绝。要恢复读写需要新建令牌。",
+    "confirm": "设为只读"
+  },
   "oftenPrivate": "通常较敏感",
   "usuallyNeeded": "通常需要",
   "kinds": {
@@ -230,20 +271,30 @@
     "nothing": "请至少选择一个区域。"
   },
   "list": {
-    "edit": "可执行的操作",
-    "editToken": "{{name}} 能做什么"
+    "edit": "编辑 {{name}}",
+    "expired": "已过期",
+    "everyWorkspace": "所有工作区",
+    "nowhere": "已无处可用",
+    "neverExpires": "永不过期",
+    "expiresOn": "{{date}} 到期",
+    "expiresToday": "今天到期",
+    "expiresIn_other": "{{count}} 天后到期",
+    "expiredOn": "已于 {{date}} 过期",
+    "usedToday": "今天使用过",
+    "usedYesterday": "昨天使用过",
+    "usedOn": "{{date}} 使用过",
+    "service": "团队依赖的服务或脚本需要不属于个人的令牌：<anchor>{{name}} 的服务令牌</anchor>。",
+    "serviceOfAny": "团队依赖的服务或脚本需要不属于个人的令牌，请使用以下工作区的服务令牌：<links></links>。"
   },
   "create": "创建令牌",
   "loadFailed": "无法加载令牌的可用权限。",
   "createFailed": "无法创建令牌。",
-  "saveFailed": "无法保存令牌的权限。",
+  "saveFailed": "无法保存令牌。",
   "reset": "重置为“{{purpose}}”",
   "undo": "撤销修改",
   "usage": {
     "created": "创建于 {{date}}",
     "never": "从未使用",
-    "last": "上次使用 {{when}}",
-    "lastFrom": "上次使用 {{when}}，来自 <mono>{{ip}}</mono>",
     "whereFrom": "{{name}} 在何处使用",
     "loadFailed": "无法加载地址。",
     "loading": "正在加载地址…",

@@ -62,6 +62,7 @@
     "personal": "Persönlich",
     "workspace": "Arbeitsbereich"
   },
+  "cantSee": "Etwas, das du nicht sehen kannst",
   "states": {
     "free": "Frei",
     "used": "Belegt",

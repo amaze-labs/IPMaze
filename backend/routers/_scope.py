@@ -18,6 +18,7 @@ from api_errors import api_error
 from sqlmodel import Session
 
 from dependencies import RequestContext
+from site_access import sees_id, sees_record
 
 
 def owner_fields(ctx: RequestContext) -> dict:
@@ -47,10 +48,22 @@ def ctx_owns(obj, ctx: RequestContext) -> bool:
     """True when `obj` belongs to the caller's current scope.
 
     Personal: the caller owns it directly and it is not in any tenant.
-    Tenant: the row's tenant matches the active tenant."""
+    Tenant: the row's tenant matches the active tenant, and somebody kept to
+    some sites sees it (#742)."""
     if ctx.tenant_id is None:
         return obj.tenant_id is None and obj.user_id == ctx.user_id
-    return obj.tenant_id == ctx.tenant_id
+    return obj.tenant_id == ctx.tenant_id and in_sites(obj, ctx)
+
+
+def in_sites(obj, ctx: RequestContext) -> bool:
+    """Whether this record is one the caller sees, when they are kept to some
+    sites. For what isn't looked up with `scoped_get`."""
+    return ctx.sites is None or sees_record(obj)
+
+
+def seen_ids(session: Session, model, ids, ctx: RequestContext) -> set:
+    """Of these ids of the scope, the ones the caller sees."""
+    return {i for i in ids if ctx.sites is None or sees_id(session, model, i)}
 
 
 def scoped_get(session: Session, model, obj_id, ctx: RequestContext, not_found: str, **params):

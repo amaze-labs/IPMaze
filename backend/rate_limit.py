@@ -116,7 +116,8 @@ class RateLimiter:
 # gets one try, and only a correct password gets in (#309) — so nobody can
 # keep an account locked out from one address. Those tries are capped at
 # 10/min per username, so a distributed spray gets at most 5 + 10 guesses a
-# minute at one account.
+# minute at one username. An email typed instead has the same limits, counted
+# apart, so whoever knows both gets twice that at one account.
 login_ip_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 login_username_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 login_username_overflow_limiter = RateLimiter(capacity=10, window_seconds=60.0)

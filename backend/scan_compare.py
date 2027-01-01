@@ -109,8 +109,8 @@ class Result:
 def compare(method: Method, targets: list[IPv4Address], answers: list[Answer], inventory: Inventory) -> Result:
     """How what answered among `targets` differs from `inventory`."""
     by_ip = {a.ip: a for a in answers}
-    table = {"arp": _Segment, "ping": _Routed}[method]
-    result = table(inventory, targets, by_ip).result()
+    judge = {"arp": _Segment, "ping": _Routed}[method]
+    result = judge(inventory, targets, by_ip).result()
     result.findings = [_described(f, inventory, by_ip.get(f.ip)) for f in result.findings]
     result.findings.sort(key=lambda f: (f.ip is not None, int(f.ip or 0), f.kind, f.macs))
     return result

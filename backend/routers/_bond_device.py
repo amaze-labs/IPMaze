@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlmodel import Session, select
 
+from db_types import ids_in
 from models import Interface
 
 
@@ -14,7 +15,7 @@ def keep_bond_devices(session: Session, network_ids: Iterable[UUID]) -> None:
     """Take the bond devices off these networks, address included."""
     for dev in session.exec(
         select(Interface).where(
-            Interface.network_id.in_(list(network_ids)),
+            ids_in(session, Interface.network_id, network_ids),
             Interface.represents_bond_id.is_not(None),
         )
     ).all():

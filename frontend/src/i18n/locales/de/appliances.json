@@ -174,6 +174,7 @@
   "legend": {
     "toHost": "zu einem Host",
     "toAppliance": "zu einem Netzwerkgerät",
+    "cantSee": "zu etwas, das du nicht sehen kannst",
     "overAir": "über Funk",
     "free": "frei",
     "radio": "Funk",
@@ -225,6 +226,47 @@
     "poe": "PoE dieser Ports",
     "poeTakes": "Einer dieser Ports nimmt PoE auf, kann es also nicht liefern.",
     "apply": "Anwenden"
+  },
+  "vlans": {
+    "untagged": "Ungetaggt",
+    "tagged": "Getaggt",
+    "untaggedField": "Ungetaggtes VLAN",
+    "taggedField": "Getaggte VLANs",
+    "all": "Alle VLANs",
+    "allHint": "Jedes VLAN, auch später hinzugefügte.",
+    "notRecorded": "Nicht erfasst",
+    "placeholder": "ID oder Bereich: 40, 60-65",
+    "remove": "{{vlan}} entfernen",
+    "untaggedInvalid": "Ein VLAN, von 1 bis 4094.",
+    "taggedInvalid": "IDs und Bereiche von 1 bis 4094, zum Beispiel 20, 60-65.",
+    "both": "VLAN {{vlan}} ist sowohl ungetaggt als auch getaggt erfasst.",
+    "wan": "Die VLANs des Anbieters, nicht die dieses Standorts: Sie zeigen keinen Netzwerknamen.",
+    "lag": "Wird auf jedem Port von <lag>{{name}}</lag> gespeichert: {{ports}}.",
+    "group": {
+      "title": "VLANs dieser Ports",
+      "lagToo": "Auch {{ports}}: Die Ports eines LAG haben dieselben VLANs.",
+      "differ": "Unterschiedlich",
+      "leftAlone": "Bleiben, wie sie sind.",
+      "clearAll_one": "Auf {{count}} Port leeren",
+      "clearAll_other": "Auf allen {{count}} leeren",
+      "clears_one": "Entfernt das ungetaggte VLAN von {{count}} Port.",
+      "clears_other": "Entfernt das ungetaggte VLAN von {{count}} Ports.",
+      "way": {
+        "add": "Hinzufügen",
+        "remove": "Entfernen",
+        "set": "Festlegen"
+      },
+      "will": {
+        "add_one": "Fügt {{list}} zu {{count}} Port hinzu. Seine VLANs bleiben.",
+        "add_other": "Fügt {{list}} zu {{count}} Ports hinzu. Ihre VLANs bleiben.",
+        "remove_one": "Entfernt {{list}} von {{count}} Port. Die anderen bleiben.",
+        "remove_other": "Entfernt {{list}} von {{count}} Ports. Die anderen bleiben.",
+        "set_one": "{{count}} Port hat danach nur {{list}}.",
+        "set_other": "{{count}} Ports haben danach nur {{list}}.",
+        "clear_one": "Entfernt die getaggten VLANs von {{count}} Port.",
+        "clear_other": "Entfernt die getaggten VLANs von {{count}} Ports."
+      }
+    }
   },
   "connect": {
     "hostFallback": "Host",
@@ -357,6 +399,14 @@
       "cabled": "Ein Port ist verkabelt oder in einem Bond: zuerst trennen, sonst wird das Speichern abgelehnt.",
       "drops": "Beim Speichern werden die Knoten und die Bridges der Schnittstellen entfernt."
     }
+  },
+  "duplicate": {
+    "action": "Duplizieren",
+    "title": "Netzwerkgerät duplizieren",
+    "labels": "Port-Labels kopieren",
+    "labelsHint": "Nimm das Häkchen weg, wenn sie sagen, was angeschlossen ist: Am neuen Gerät ist nichts angeschlossen.",
+    "notCopied": "Adressen, Kabel, Bonds und Internetleitungen werden nicht kopiert.",
+    "notCopiedVirtual": "Adressen, Internetleitungen und die Knoten, auf denen es läuft, werden nicht kopiert."
   },
   "list": {
     "loadError": "Die Netzwerkgeräte konnten nicht geladen werden",

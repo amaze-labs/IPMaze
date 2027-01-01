@@ -59,6 +59,15 @@ export async function createAppliance(
   return NetworkApplianceSchema.parse(data);
 }
 
+/** A new one like it: what is copied is the API's to say (#758). */
+export async function duplicateAppliance(
+  id: string,
+  input: { name: string; site_id: string; copy_labels: boolean },
+): Promise<NetworkAppliance> {
+  const data = await apiFetch<unknown>(`/api/appliances/${id}/duplicate`, { method: "POST", json: input });
+  return NetworkApplianceSchema.parse(data);
+}
+
 export async function updateAppliance(
   id: string,
   input: ApplianceUpdate,
@@ -106,6 +115,8 @@ export interface AppliancePortInput {
    *  point's port (#634). */
   poe_needed?: PoeNeed | null;
   role?: PortRole;
+  untagged_vlan?: number | null;
+  tagged_vlans?: string | null;
   /** A virtual appliance's port only. */
   mac?: string | null;
   /** Replaces the set of bridges; omitted keeps it. */
@@ -115,6 +126,8 @@ export interface AppliancePortInput {
 export type AppliancePortPatch = Partial<AppliancePortInput> & {
   /** Drop the port's Internet line in the same save (#567). */
   remove_uplink?: boolean;
+  /** Give the VLANs sent to every port of the bond it is in (#632). */
+  whole_bond?: boolean;
 };
 
 /** Add a port to a virtual appliance: its NICs have no front panel. */
@@ -145,6 +158,22 @@ export async function updatePortsPoe(
   input: { port_ids: string[]; poe: boolean; poe_standard: PoeStandard | null },
 ): Promise<NetworkAppliance> {
   const data = await apiFetch<unknown>(`/api/appliances/${applianceId}/ports-poe`, { method: "PUT", json: input });
+  return NetworkApplianceSchema.parse(data);
+}
+
+/** Change the VLANs of a group of ports, all or none (#632). What is left out
+ *  stays; the tagged ones are set, added or taken off, one of the three. */
+export async function updatePortsVlans(
+  applianceId: string,
+  input: {
+    port_ids: string[];
+    untagged_vlan?: number | null;
+    tagged_vlans?: string | null;
+    add_tagged?: string;
+    remove_tagged?: string;
+  },
+): Promise<NetworkAppliance> {
+  const data = await apiFetch<unknown>(`/api/appliances/${applianceId}/ports-vlans`, { method: "PUT", json: input });
   return NetworkApplianceSchema.parse(data);
 }
 

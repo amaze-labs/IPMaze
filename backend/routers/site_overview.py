@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from api_errors import api_error
+from db_types import ids_in
 from dependencies import RequestContext, get_context, get_session
 from models import (
     AppliancePort,
@@ -271,7 +272,7 @@ def read_sites_overview(
     if hosts:
         for vm_id, parent_id in session.exec(
             select(HostParent.vm_host_id, HostParent.parent_host_id).where(
-                HostParent.parent_host_id.in_(list(hosts))
+                ids_in(session, HostParent.parent_host_id, hosts)
             )
         ).all():
             if vm_id in hosts:

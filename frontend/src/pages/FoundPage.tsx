@@ -11,8 +11,9 @@ import { Spinner } from "@heroui/react";
 import { CircleCheck, RefreshCw } from "lucide-react";
 
 import type { Scan } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { Section } from "@/components/common/Section";
 import { FindRows } from "@/components/scan/FindRows";
 import { RegisterDevice, type Registering } from "@/components/scan/RegisterDevice";
@@ -31,7 +32,7 @@ const toRegister = (scan: Scan) => scan.findings.filter((f) => offers(f) === "re
 export function FoundPage() {
   const { t } = useTranslation(["scan", "common"]);
   usePageTitle(t("title"));
-  const { canWrite } = useTenant();
+  const { canAdd: canWrite, siteless } = useSiteAccess();
   const { scans, error, isLoading, refetch } = useScans();
   const [registering, setRegistering] = useState<Registering | null>(null);
   const [several, setSeveral] = useState<Scan[] | null>(null);
@@ -56,6 +57,7 @@ export function FoundPage() {
     return () => clearTimeout(timer);
   }, [several]);
 
+  if (siteless) return <NoSiteAccess />;
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-24">

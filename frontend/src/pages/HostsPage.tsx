@@ -11,9 +11,10 @@ import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listSites } from "@/api/endpoints/sites";
 import type { Cluster, Host, HostOverview, Label, Ref } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
-import { listCount } from "@/components/common/SplitList";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
+import { listCount, splitDetailSide, splitListSide } from "@/components/common/SplitList";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { HostsToolbar, type HostsDensity, type HostsView } from "@/components/hosts/HostsToolbar";
@@ -74,7 +75,7 @@ function hostFromOverview(row: HostOverview): Host {
 export function HostsPage() {
   const { t } = useTranslation(["hosts", "common", "networks"]);
   usePageTitle(t("common:entities.hosts"));
-  const { canWrite } = useTenant();
+  const { canAdd: canWrite, canChange, siteless } = useSiteAccess();
 
   const overviewQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
@@ -249,6 +250,8 @@ export function HostsPage() {
         }}
       />
     );
+  } else if (siteless) {
+    body = <NoSiteAccess />;
   } else if (rows.length === 0) {
     body = (
       <EmptyState
@@ -307,7 +310,7 @@ export function HostsPage() {
           hostsById={hostsById}
           siteNameById={siteNameById}
           density={density}
-          canWrite={canWrite}
+          canChange={canChange}
           onEdit={onEdit}
           editPendingId={editPendingId}
         />
@@ -337,7 +340,7 @@ export function HostsPage() {
         hostsById={hostsById}
         siteNameById={siteNameById}
         density={density}
-        canWrite={canWrite}
+        canChange={canChange}
         onEdit={onEdit}
         editPendingId={editPendingId}
         hide={hide}
@@ -423,7 +426,7 @@ export function HostsPage() {
           <span className="font-mono text-sm font-normal tabular-nums text-default-400">· {split ? listCount(splitRows.length, rows.length, f.matchActive) : count}</span>
         )}
       </h1>
-      <ReadOnlyTooltip show={!canWrite}>
+      <ReadOnlyTooltip show={!canWrite} whole={siteless}>
         <Button
           variant="primary"
           startContent={<Plus size={16} />}
@@ -473,9 +476,9 @@ export function HostsPage() {
   );
 
   if (split) {
-    // Full-bleed (#260): the head spans both panes; from md up each pane
-    // scrolls on its own, phones show one pane at a time on the page scroll.
-    const detailOnPhone = selectedKey !== null;
+    // Full-bleed (#260): the head spans both panes, on screen together from lg
+    // and one at a time below; from md up a pane scrolls on its own.
+    const detailOpen = selectedKey !== null;
     return (
       <div className="flex min-h-0 flex-1 flex-col animate-fade-in">
         {/* The head in the shell's own column (#261): switching to or from
@@ -489,7 +492,7 @@ export function HostsPage() {
         {/* The panes run edge to edge, as on Networks (#383): in the 1400px
             column the list floated away from the sidebar on a wide screen. */}
         <div className="flex min-h-0 w-full flex-1">
-          <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+          <div className={splitListSide(detailOpen)}>
             <HostSplitNav
               tree={splitTree}
               networks={splitNetworks}
@@ -503,13 +506,7 @@ export function HostsPage() {
               containing block of what it holds — an `sr-only` (absolute)
               left to the shell sat at its row's height and stretched the
               whole page (#533). */}
-          <div
-            className={
-              detailOnPhone
-                ? "relative flex min-w-0 flex-1 flex-col md:min-h-0 md:overflow-y-auto"
-                : "relative hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col md:overflow-y-auto"
-            }
-          >
+          <div className={cn("relative md:overflow-y-auto", splitDetailSide(detailOpen))}>
             {splitDetail}
           </div>
         </div>

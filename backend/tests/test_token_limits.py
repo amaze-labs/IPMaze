@@ -24,7 +24,7 @@ from tests.conftest import join
 ALL = t.Limits(frozenset(t.AREAS), frozenset(t.PROPERTIES))
 
 # GET routes of a workspace's data a limited token can't use at all.
-CLOSED: set[str] = set()
+CLOSED = {"/api/site-access"}  # what the app's screens ask about a person
 
 
 def _engine():

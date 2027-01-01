@@ -267,6 +267,8 @@
   },
   "links": {
     "unknownSite": "Site desconhecido",
+    "anotherSite": "Outro site",
+    "hiddenAddress": "oculto",
     "noOtherSite": "nenhum outro site",
     "title": "Links para outros sites",
     "peerSites_one": "<mono>{{count}}</mono> site par",

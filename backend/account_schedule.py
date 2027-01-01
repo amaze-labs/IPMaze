@@ -1,8 +1,9 @@
 """The wait before an account is deleted (#681): how long it is, who is
-suspended meanwhile, and which workspaces are closing.
+suspended meanwhile, and which workspaces are closing. A workspace is there as
+long as an owner stays (#738).
 
 Two dates on `User` are all that is stored. Nothing is on the workspace: an
-admin who cancels, or a new one, opens it again with nothing to undo."""
+owner who cancels, or a new one, opens it again with nothing to undo."""
 
 import os
 import re
@@ -51,7 +52,7 @@ def is_suspended(user: "User") -> bool:
 
 @dataclass(frozen=True)
 class Closing:
-    """A workspace all of whose admins are going."""
+    """A workspace all of whose owners are going."""
     read_only_from: datetime
     delete_after: datetime
 
@@ -61,18 +62,18 @@ class Closing:
 
 
 def closing_workspaces(session: Session, tenant_ids: Collection[UUID]) -> dict[UUID, Closing]:
-    """Those of `tenant_ids` where every admin's account is scheduled for
-    deletion: each date is the last of its admins'."""
-    from models import ROLE_ADMIN, TenantMembership, User
+    """Those of `tenant_ids` where every owner's account is scheduled for
+    deletion: each date is the last of its owners'."""
+    from models import TenantMembership, User, owning
 
     if not tenant_ids:
         return {}
     rows = session.exec(
         select(TenantMembership.tenant_id, func.max(User.suspended_from), func.max(User.delete_after))
         .join(User, User.id == TenantMembership.user_id)
-        .where(TenantMembership.tenant_id.in_(tenant_ids), TenantMembership.role == ROLE_ADMIN)
+        .where(TenantMembership.tenant_id.in_(tenant_ids), owning())
         .group_by(TenantMembership.tenant_id)
-        # `count(column)` leaves the NULLs out: the admins who stay.
+        # `count(column)` leaves the NULLs out: the owners who stay.
         .having(func.count() == func.count(User.delete_after))
     )
     return {tenant_id: Closing(read_only, gone) for tenant_id, read_only, gone in rows}
@@ -98,21 +99,21 @@ def tenant_read(session: Session, tenant: "Tenant") -> "TenantRead":
 
 
 def refuse_if_read_only(session: Session, tenant_id: UUID) -> None:
-    """Before a write in a workspace: nobody is left to administer it, and what
-    is written would go with it."""
+    """Before a write in a workspace: no owner is left, and what is written
+    would go with it."""
     closing = closing_workspaces(session, [tenant_id]).get(tenant_id)
     if closing is not None and closing.read_only:
         raise api_error("workspace_closing")
 
 
-def other_admins(session: Session, tenant_id: UUID, user_id: UUID) -> int:
-    """How many admins a workspace keeps without this one, for the last-admin
+def other_owners(session: Session, tenant_id: UUID, user_id: UUID) -> int:
+    """How many owners a workspace keeps without this one, for the last-owner
     guard: one whose account is scheduled for deletion doesn't count.
 
-    The tenant row is locked first (`db_lock.lock_row`), so two admins leaving
+    The tenant row is locked first (`db_lock.lock_row`), so two owners leaving
     at once can't both see the other and leave none (#452, #542): the second
     waits, then sees nobody."""
-    from models import ROLE_ADMIN, Tenant, TenantMembership, User
+    from models import Tenant, TenantMembership, User, owning
 
     lock_row(session, Tenant, tenant_id, key_share=True)
     return session.exec(
@@ -121,7 +122,7 @@ def other_admins(session: Session, tenant_id: UUID, user_id: UUID) -> int:
         .join(User, User.id == TenantMembership.user_id)
         .where(
             TenantMembership.tenant_id == tenant_id,
-            TenantMembership.role == ROLE_ADMIN,
+            owning(),
             TenantMembership.user_id != user_id,
             User.delete_after.is_(None),
         )

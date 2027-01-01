@@ -1,7 +1,8 @@
 {
   "title": {
-    "new": "New token",
-    "edit": "What this token can do"
+    "newPersonal": "New personal token",
+    "newService": "New service token",
+    "edit": "Edit token"
   },
   "view": {
     "label": "View",
@@ -11,11 +12,46 @@
     "json": "JSON"
   },
   "name": "Name",
-  "namePlaceholder": "Name (e.g. home-agent)",
+  "namePlaceholder": "home-agent",
+  "namePlaceholderPersonal": "My laptop",
+  "note": {
+    "title": "This token is you",
+    "body": "Whoever has it can read and change the data you can, within the limits below, without your password or two-factor. What it changes in a tenant is logged under your name, and it stops working in a workspace when you leave it.",
+    "service": "For a service or a script the team relies on, use a <anchor>service token of {{name}}</anchor>.",
+    "serviceOfAny": "For a service or a script the team relies on, use a service token of <links></links>.",
+    "tenant": "This token belongs to {{name}}, not to a person: it keeps working when people leave, and the audit log shows it by its own name."
+  },
   "access": {
     "label": "Access",
     "read": "Read",
-    "write": "Read and write"
+    "write": "Read and write",
+    "readWrite": "Read & write",
+    "fixed": "Read only. To write, create a new token."
+  },
+  "worksIn": {
+    "label": "Works in",
+    "only": "Only these workspaces",
+    "onlyOne": "{{name}} only",
+    "every": "Every workspace I can open",
+    "everyHint": "The ones you join later too",
+    "emptied": "Nowhere any more: you are out of every workspace it was kept to. Choose one to use it again."
+  },
+  "expiry": {
+    "label": "Expires",
+    "never": "Never",
+    "days30": "30 days",
+    "days90": "90 days",
+    "year": "1 year",
+    "date": "Pick a date",
+    "dateAria": "Expiry date",
+    "stopsOn": "Stops working on {{date}}",
+    "endOfDay": "Stops working at the end of that day"
+  },
+  "limit": {
+    "title": "Limit what it can see",
+    "everything": "Everything",
+    "reads": "Reads {{shown}} of {{total}} properties",
+    "readsAndWrites": "Reads {{shown}} of {{total}} properties, writes {{written}}"
   },
   "purpose": "What is it for?",
   "purposes": {
@@ -51,6 +87,11 @@
     "custom": "Custom"
   },
   "editHint": "Changes count from the token's next request. The token itself stays the same.",
+  "lower": {
+    "title": "Make <mono>{{name}}</mono> read-only?",
+    "body": "The token keeps working for reads; every write it makes is refused from now on. Making it read-write again takes a new token.",
+    "confirm": "Make read-only"
+  },
   "oftenPrivate": "Often private",
   "usuallyNeeded": "Usually needed",
   "kinds": {
@@ -232,20 +273,31 @@
     "nothing": "Choose at least one area."
   },
   "list": {
-    "edit": "What it can do",
-    "editToken": "What {{name}} can do"
+    "edit": "Edit {{name}}",
+    "expired": "Expired",
+    "everyWorkspace": "Every workspace",
+    "nowhere": "Nowhere any more",
+    "neverExpires": "Never expires",
+    "expiresOn": "Expires {{date}}",
+    "expiresToday": "Expires today",
+    "expiresIn_one": "Expires in {{count}} day",
+    "expiresIn_other": "Expires in {{count}} days",
+    "expiredOn": "Expired on {{date}}",
+    "usedToday": "Used today",
+    "usedYesterday": "Used yesterday",
+    "usedOn": "Used {{date}}",
+    "service": "A service or a script the team relies on needs a token that isn't a person's: <anchor>service tokens of {{name}}</anchor>.",
+    "serviceOfAny": "A service or a script the team relies on needs a token that isn't a person's: service tokens of <links></links>."
   },
   "create": "Create token",
   "loadFailed": "Could not load what a token can do.",
   "createFailed": "Could not create the token.",
-  "saveFailed": "Could not save what the token can do.",
+  "saveFailed": "Could not save the token.",
   "reset": "Reset to “{{purpose}}”",
   "undo": "Undo changes",
   "usage": {
     "created": "Created {{date}}",
     "never": "Never used",
-    "last": "Last used {{when}}",
-    "lastFrom": "Last used {{when}} from <mono>{{ip}}</mono>",
     "whereFrom": "Where {{name}} is used from",
     "loadFailed": "Could not load the addresses.",
     "loading": "Loading addresses…",

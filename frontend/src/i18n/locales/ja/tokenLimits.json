@@ -1,7 +1,8 @@
 {
   "title": {
-    "new": "新しいトークン",
-    "edit": "このトークンでできること"
+    "newPersonal": "新しい個人トークン",
+    "newService": "新しいサービストークン",
+    "edit": "トークンを編集"
   },
   "view": {
     "label": "表示",
@@ -11,11 +12,46 @@
     "json": "JSON"
   },
   "name": "名前",
-  "namePlaceholder": "名前（例：home-agent）",
+  "namePlaceholder": "home-agent",
+  "namePlaceholderPersonal": "自分のノート PC",
+  "note": {
+    "title": "このトークンはあなた自身です",
+    "body": "このトークンを持つ人は、あなたのパスワードや二要素認証なしで、下の制限の範囲内で、あなたと同じデータを読み取り・変更できます。共有ワークスペースでの変更はあなたの名前で記録され、ワークスペースから退出すると、そこでは使えなくなります。",
+    "service": "チームが頼りにするサービスやスクリプトには、<anchor>{{name}} のサービストークン</anchor>を使ってください。",
+    "serviceOfAny": "チームが頼りにするサービスやスクリプトには、<links></links> のサービストークンを使ってください。",
+    "tenant": "このトークンは個人ではなく {{name}} のものです。メンバーが退出しても使い続けられ、監査ログにはトークン自身の名前で表示されます。"
+  },
   "access": {
     "label": "アクセス",
     "read": "読み取り",
-    "write": "読み書き"
+    "write": "読み書き",
+    "readWrite": "読み書き",
+    "fixed": "読み取り専用です。書き込むには、新しいトークンを作成してください。"
+  },
+  "worksIn": {
+    "label": "使える場所",
+    "only": "これらのワークスペースのみ",
+    "onlyOne": "{{name}} のみ",
+    "every": "自分が開けるすべてのワークスペース",
+    "everyHint": "後から参加するワークスペースも含みます",
+    "emptied": "使える場所がありません。限定先のワークスペースにあなたはもう参加していません。もう一度使うには、いずれかを選んでください。"
+  },
+  "expiry": {
+    "label": "有効期限",
+    "never": "なし",
+    "days30": "30 日",
+    "days90": "90 日",
+    "year": "1 年",
+    "date": "日付を選択",
+    "dateAria": "有効期限の日付",
+    "stopsOn": "{{date}} に使えなくなります",
+    "endOfDay": "その日の終わりに使えなくなります"
+  },
+  "limit": {
+    "title": "見える範囲を制限",
+    "everything": "すべて",
+    "reads": "{{total}} 件中 {{shown}} 件のプロパティを読み取り",
+    "readsAndWrites": "{{total}} 件中 {{shown}} 件のプロパティを読み取り、{{written}} 件を書き込み"
   },
   "purpose": "用途",
   "purposes": {
@@ -51,6 +87,11 @@
     "custom": "カスタム"
   },
   "editHint": "変更はトークンの次のリクエストから反映されます。トークン自体は変わりません。",
+  "lower": {
+    "title": "<mono>{{name}}</mono> を読み取り専用にしますか？",
+    "body": "読み取りは引き続きできますが、以降の書き込みはすべて拒否されます。再び読み書き可能にするには、新しいトークンが必要です。",
+    "confirm": "読み取り専用にする"
+  },
   "oftenPrivate": "非公開にすることが多い",
   "usuallyNeeded": "通常は必要",
   "kinds": {
@@ -230,20 +271,30 @@
     "nothing": "少なくとも 1 つの領域を選んでください。"
   },
   "list": {
-    "edit": "できること",
-    "editToken": "{{name}} でできること"
+    "edit": "{{name}} を編集",
+    "expired": "期限切れ",
+    "everyWorkspace": "すべてのワークスペース",
+    "nowhere": "使える場所なし",
+    "neverExpires": "無期限",
+    "expiresOn": "有効期限 {{date}}",
+    "expiresToday": "今日で期限切れ",
+    "expiresIn_other": "あと {{count}} 日で期限切れ",
+    "expiredOn": "{{date}} に期限切れ",
+    "usedToday": "今日使用",
+    "usedYesterday": "昨日使用",
+    "usedOn": "{{date}} に使用",
+    "service": "チームが頼りにするサービスやスクリプトには、個人のものではないトークンが必要です：<anchor>{{name}} のサービストークン</anchor>。",
+    "serviceOfAny": "チームが頼りにするサービスやスクリプトには、個人のものではないトークンが必要です：<links></links> のサービストークン。"
   },
   "create": "トークンを作成",
   "loadFailed": "トークンでできることを読み込めませんでした。",
   "createFailed": "トークンを作成できませんでした。",
-  "saveFailed": "トークンでできることを保存できませんでした。",
+  "saveFailed": "トークンを保存できませんでした。",
   "reset": "「{{purpose}}」に戻す",
   "undo": "変更を元に戻す",
   "usage": {
     "created": "作成 {{date}}",
     "never": "未使用",
-    "last": "最終使用 {{when}}",
-    "lastFrom": "最終使用 {{when}}、<mono>{{ip}}</mono> から",
     "whereFrom": "{{name}} の使用元",
     "loadFailed": "アドレスを読み込めませんでした。",
     "loading": "アドレスを読み込み中…",

@@ -20,8 +20,9 @@ import { listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
 import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { AddressSpace, Counters, Failed, RolesBars, SitesTable, type Counter } from "@/components/home/parts";
 import { Segmented } from "@/components/common/Segmented";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
@@ -58,7 +59,7 @@ function LookLink({ to, children }: { to: string; children: ReactNode }) {
 export function HomePage() {
   const { t } = useTranslation(["home", "sites", "common"]);
   usePageTitle();
-  const { canWrite } = useTenant();
+  const { canWriteAll: canWrite, siteless } = useSiteAccess();
   const [createOpen, setCreateOpen] = useState(false);
   const [siteView, setSiteView] = usePersistedChoice("ipmaze.home.siteView", SITE_VIEWS, "map");
   const siteViewRow = useRef<HTMLDivElement>(null);
@@ -131,7 +132,7 @@ export function HomePage() {
     const overlays = new Map<string, MapLink>();
     for (const o of overviewQ.data ?? []) {
       for (const v of o.vpns)
-        if (!vpns.has(v.id)) vpns.set(v.id, { a: o.site_id, b: v.peer_site_id, label: `${v.local_ip} ↔ ${v.peer_ip}` });
+        if (v.peer_site_id && !vpns.has(v.id)) vpns.set(v.id, { a: o.site_id, b: v.peer_site_id, label: `${v.local_ip} ↔ ${v.peer_ip}` });
       for (const m of o.meshes)
         for (const p of m.peer_site_ids) {
           if (p === o.site_id) continue;
@@ -160,6 +161,7 @@ export function HomePage() {
       />
     );
   }
+  if (siteless) return <NoSiteAccess />;
   if (sites.length === 0) {
     return (
       <>

@@ -13,6 +13,7 @@ import {
   type ScanParty,
 } from "@/api/schemas";
 import i18n from "@/i18n";
+import { hides } from "@/lib/hidden";
 import { recordPath } from "@/lib/pageLinks";
 
 /** The network's scan, when it has one. */
@@ -36,7 +37,7 @@ const isVirtual = (f: ScanFinding) => f.hint === "virtual_machine";
  *  phone's: the next one may be another. A virtual machine's stays, and so
  *  does the one of a recorded device. */
 export const hasRandomMac = (f: ScanFinding) =>
-  devicesOf(f).length === 0 && !isVirtual(f) && f.macs.some(({ mac }) => (parseInt(mac.slice(0, 2), 16) & 2) !== 0);
+  devicesOf(f).length === 0 && !isHiddenDevice(f) && !isVirtual(f) && f.macs.some(({ mac }) => (parseInt(mac.slice(0, 2), 16) & 2) !== 0);
 
 /** What the MAC of a device nobody recorded says about it; null = nothing. */
 export function makerOf(f: ScanFinding): string | null {
@@ -50,7 +51,13 @@ export const partyPath = (p: ScanParty): string | null =>
 
 /** The recorded devices a finding is about: who has the address, else who
  *  answered at it. Empty for a device nobody recorded. */
-export const devicesOf = (f: ScanFinding): ScanParty[] => (f.owner && partyPath(f.owner) ? [f.owner] : f.devices);
+export const devicesOf = (f: ScanFinding): ScanParty[] =>
+  hides(f, "owner") ? [] : f.owner && partyPath(f.owner) ? [f.owner] : f.devices;
+
+/** It is about a recorded device too that this access doesn't see (#742):
+ *  never a device nobody recorded. */
+export const isHiddenDevice = (f: ScanFinding) =>
+  hides(f, "owner") || (hides(f, "devices") && !(f.owner && partyPath(f.owner)));
 
 export type ScanOffer = "register" | "add-mac" | "change" | "update-address" | "open";
 
@@ -58,7 +65,7 @@ export type ScanOffer = "register" | "add-mac" | "change" | "update-address" | "
 export function offers(f: ScanFinding): ScanOffer | null {
   if (isNotice(f)) return null;
   // A reserved address whose device is recorded isn't registered twice.
-  if (isUnrecorded(f) || (f.kind === "reserved_in_use" && f.devices.length === 0)) return "register";
+  if (isUnrecorded(f) || (f.kind === "reserved_in_use" && f.devices.length === 0 && !isHiddenDevice(f))) return "register";
   if (f.fix && f.kind === "mac_missing") return "add-mac";
   if (f.fix && f.kind === "address_changed") return f.pool === "inside" ? "update-address" : "change";
   return devicesOf(f).length > 0 ? "open" : null;

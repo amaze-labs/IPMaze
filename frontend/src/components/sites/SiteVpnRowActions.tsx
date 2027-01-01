@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { SiteVpn } from "@/api/schemas";
 import { deleteSiteVpn, updateSiteVpn } from "@/api/endpoints/siteVpns";
-import { useTenant } from "@/auth/TenantContext";
+import { useCanChange } from "@/auth/siteAccess";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -26,7 +26,7 @@ export function SiteVpnRowActions({
 }) {
   const { t } = useTranslation("sites");
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const canWrite = useCanChange(vpnId);
 
   const deleteMutation = useMutation({
     mutationFn: deleteSiteVpn,
@@ -34,12 +34,13 @@ export function SiteVpnRowActions({
   });
 
   const swapMutation = useMutation({
+    // Both ends are there: one with a hidden end can't be changed (#742).
     mutationFn: (v: SiteVpn) =>
       updateSiteVpn(v.id, {
-        site_a_id: v.site_b_id,
-        site_b_id: v.site_a_id,
-        ip_a: v.ip_b,
-        ip_b: v.ip_a,
+        site_a_id: v.site_b_id!,
+        site_b_id: v.site_a_id!,
+        ip_a: v.ip_b!,
+        ip_b: v.ip_a!,
       }),
     onSuccess: () => invalidateSiteVpns(queryClient),
   });

@@ -18,9 +18,10 @@ import { ActorText, CategoryChip, targetText, useCategoryLabel } from "@/compone
 
 const PAGE_SIZES = [25, 50, 100] as const;
 
-// Time · Category · Action · Actor · Target · Status / IP · chevron.
+// Time · Category · Action · Actor · Target · Status / IP · chevron. Columns only
+// where the log itself has the room, whatever the window's width (#765).
 const COLUMNS =
-  "md:grid md:grid-cols-[9.5rem_6.5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.1fr)_8.5rem_1rem] md:items-center md:gap-3";
+  "@3xl:grid @3xl:grid-cols-[9.5rem_6.5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.1fr)_8.5rem_1rem] @3xl:items-center @3xl:gap-3";
 
 interface Filters {
   category: string;
@@ -211,7 +212,7 @@ export function AuditLog({ tenantId }: { tenantId: string }) {
           {filtered ? t("audit.empty") : t("audit.nothingYet")}
         </div>
       ) : (
-        <div className="rounded-2xl border border-foreground/[0.06]">
+        <div className="@container rounded-2xl border border-foreground/[0.06]">
           <div
             className={`hidden h-9 border-b border-foreground/[0.06] bg-foreground/[0.03] px-3 ${tableHead} ${COLUMNS} rounded-t-2xl`}
           >
@@ -304,23 +305,23 @@ function AuditRow({ event: e, isOpen, onToggle }: { event: AuditEvent; isOpen: b
         aria-controls={detailId}
         className={`flex w-full flex-col gap-1 px-3 py-2.5 text-left text-xs transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/50 ${COLUMNS} ${isOpen ? "bg-foreground/[0.03]" : ""}`}
       >
-        {/* Phones: action first, the rest on two muted lines. */}
-        <span className="font-mono tabular-nums text-default-500 max-md:order-3 max-md:text-[11px]">{when}</span>
-        <span className="flex items-center gap-2 max-md:order-1">
+        {/* Narrow: action first, the rest on two muted lines. */}
+        <span className="font-mono tabular-nums text-default-500 @max-3xl:order-3 @max-3xl:text-[11px]">{when}</span>
+        <span className="flex items-center gap-2 @max-3xl:order-1">
           <CategoryChip category={e.category} />
-          <span className="truncate font-mono text-foreground/90 md:hidden">{e.action}</span>
+          <span className="truncate font-mono text-foreground/90 @3xl:hidden">{e.action}</span>
         </span>
-        <span className="hidden truncate font-mono text-foreground/90 md:block">{e.action}</span>
-        <span className="flex min-w-0 gap-1.5 text-foreground/90 max-md:order-2">
+        <span className="hidden truncate font-mono text-foreground/90 @3xl:block">{e.action}</span>
+        <span className="flex min-w-0 gap-1.5 text-foreground/90 @max-3xl:order-2 @max-3xl:flex-wrap">
           <ActorText event={e} compact />
-          {targetText(e) !== "—" && <span className="truncate text-default-500 md:hidden">· {targetText(e)}</span>}
+          {targetText(e) !== "—" && <span className="truncate text-default-500 @3xl:hidden">· {targetText(e)}</span>}
         </span>
-        <span className="hidden truncate text-default-500 md:block">{targetText(e)}</span>
-        <span className="truncate font-mono text-[11px] text-default-400 max-md:order-4">{statusIp(e)}</span>
+        <span className="hidden truncate text-default-500 @3xl:block">{targetText(e)}</span>
+        <span className="truncate font-mono text-[11px] text-default-400 @max-3xl:order-4">{statusIp(e)}</span>
         <ChevronDown
           size={14}
           aria-hidden
-          className={`hidden text-default-400 transition-transform md:block ${isOpen ? "rotate-180" : ""}`}
+          className={`hidden text-default-400 transition-transform @3xl:block ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
       {isOpen && <AuditDetail id={detailId} event={e} at={at} />}

@@ -14,9 +14,10 @@ import email_validator as _email_validator
 import idna  # a hard dependency of email-validator
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, Text, UniqueConstraint, event, or_, text,
+    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, Text, UniqueConstraint, and_, event, or_, select,
+    text,
 )
-from sqlalchemy.orm import Session as _SASession
+from sqlalchemy.orm import Session as _SASession, aliased
 from annotated_types import MaxLen
 from sqlmodel import Field, SQLModel
 from pydantic import (
@@ -44,6 +45,7 @@ from page_links import PAGE_LINK_KINDS, bad_link
 import schema_doc
 import token_limits
 from scan_compare import KINDS as SCAN_FINDINGS, Hint as ScanHint
+import vlan_ranges
 from schema_doc import OrUnixTime, SchemaDoc, enum_of
 from ssh_options import SSH_OPTION_NAMES, SSH_OPTIONS_MAX, normalize_ssh_options
 
@@ -806,7 +808,8 @@ class User(UserBase, table=True):
     oidc_sub: Optional[str] = Field(
         default=None, index=True, unique=True, max_length=255
     )
-    # The workspace the user lands in on login: NULL = Personal scope, else a
+    # The workspace the user lands in on login: NULL = Personal scope (with no
+    # Personal, any workspace they are in, or none at all: #735), else a
     # tenant they belong to. Validated at write time (must be a current
     # membership); `ondelete=SET NULL` means a deleted tenant — or a revoked
     # membership followed by tenant deletion — silently reverts to Personal.
@@ -815,14 +818,11 @@ class User(UserBase, table=True):
     default_tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="SET NULL"
     )
-    # "Don't show me Personal" (#294): a UI preference, never a scope rule —
-    # a request without X-Tenant-ID still works in personal scope. Set only
-    # while Personal is empty and the default is a tenant; UserRead returns
-    # the EFFECTIVE value (`personal_hidden` in routers/users.py), so Personal
-    # comes back on its own once it holds a row or the default is gone.
-    hide_personal_workspace: bool = Field(
-        default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
-    )
+    # Whether the account has a personal workspace (#735). NULL = not chosen
+    # yet, only on an account made since then: it works as if it had one.
+    # Never read on its own: false still means "has one" while it holds data
+    # (`personal_workspace_exists`, routers/_personal.py).
+    personal_workspace: Optional[bool] = Field(default=None)
     # The UI language (#330), one of UI_LANGUAGES; NULL = the browser's.
     language: Optional[str] = Field(default=None, max_length=8)
     # Session revocation epoch. The current value is embedded in every JWT
@@ -882,10 +882,14 @@ class UserRead(UserBase):
     id: UUID
     gravatar_url: Optional[str] = None
     default_tenant_id: Optional[UUID] = None
-    # Effective: the preference AND an empty Personal AND a default tenant.
-    hide_personal_workspace: bool = False
-    # Whether Personal holds no row at all: the SPA's switch is disabled
-    # otherwise (hiding a workspace with data in it would lose it from view).
+    # Whether the account has a personal workspace (#735). Without one, a
+    # request that names no tenant is a 409.
+    personal_workspace: bool = True
+    # A new account that has not said yet how it starts: the web app asks.
+    needs_workspace_choice: bool = False
+    # Deprecated: the opposite of `personal_workspace`. Gone in the next release.
+    hide_personal_workspace: bool = Field(default=False, schema_extra={"deprecated": True})
+    # Whether Personal holds no row at all: it can't be removed otherwise.
     personal_workspace_empty: bool = True
     mfa_enabled: bool = False
     language: Optional[str] = None
@@ -953,7 +957,6 @@ class UserUpdate(RefusesNull, SQLModel):
     email: Email = Field(default=None, max_length=EMAIL_MAX)
     avatar_base64: Avatar = None
     default_tenant_id: Optional[UUID] = None
-    hide_personal_workspace: Optional[bool] = None
     # null = follow the browser (an explicit null clears it).
     language: Optional[Annotated[str, enum_of(UI_LANGUAGES)]] = None
     # Re-authentication, never stored (#306): a local account changing its
@@ -1007,7 +1010,7 @@ class TenantCreate(TenantBase):
 class TenantRead(TenantBase):
     id: UUID
     require_mfa: bool = False
-    # Set when every admin's account is scheduled for deletion (#681), and
+    # Set when every owner's account is scheduled for deletion (#681), and
     # worked out on every read: nothing is stored on the workspace.
     # `read_only`: it has begun, by the server's clock.
     read_only_from: Optional[datetime] = None
@@ -1044,8 +1047,88 @@ class TenantMembership(SQLModel, table=True):
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     role: TenantRole = Field(max_length=10)
+    # An owner (#738), when the role is admin: never read alone, `owns` below.
+    is_owner: bool = Field(
+        default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
+    )
+    # When a viewer's or a manager's access ends (#742), NULL = never: never
+    # read alone, `access_end` and `current` below.
+    access_ends_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # Kept to some sites (#742): the ones in `TenantMembershipSite`, with the passwords
+    # of their Wi-Fis or without. A mark of its own, so that a list that lost
+    # its last site never reads as "every": read through `site_choice.py`.
+    sites_only: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    wifi_passwords: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class TenantMembershipSite(SQLModel, table=True):
+    """A site a member is kept to (#742)."""
+    __tablename__ = "tenant_membership_site"
+    membership_id: UUID = Field(foreign_key="tenant_membership.id", primary_key=True, ondelete="CASCADE")
+    site_id: UUID = Field(foreign_key="site.id", primary_key=True, index=True, ondelete="CASCADE")
+
+
+class SiteLimit(BaseModel):
+    """The sites somebody is kept to (#742). An answer with no site is an
+    access that lost them all: it sees nothing."""
+    site_ids: List[UUID] = PydanticField(max_length=1000)
+    # Whether they read the passwords of the Wi-Fis they see.
+    wifi_passwords: StrictBool = False
+
+
+def _check_site_limit(value: SiteLimit) -> SiteLimit:
+    if not value.site_ids:
+        raise invalid("site_access_empty")
+    return value
+
+
+SiteLimitIn = Annotated[SiteLimit, AfterValidator(_check_site_limit)]
+
+
+def access_end(membership: TenantMembership) -> Optional[datetime]:
+    """When this access ends (#742), None = never. An admin's never does: a
+    date there is left from a version that didn't know it, and says nothing."""
+    return None if membership.role == ROLE_ADMIN else membership.access_ends_at
+
+
+def has_ended(ends_at: Optional[datetime]) -> bool:
+    """The moment itself is already too late."""
+    return ends_at is not None and ends_at <= _now_utc()
+
+
+def current() -> ColumnElement[bool]:
+    """Whether a `TenantMembership` still makes a member (#742): in every query
+    that asks who is one (`tests/test_access_end_date.py` looks). From the date
+    on it doesn't: the job that deletes the row (`tenant_access.py`) only comes
+    later."""
+    return or_(
+        TenantMembership.role == ROLE_ADMIN,
+        TenantMembership.access_ends_at.is_(None),
+        TenantMembership.access_ends_at > _now_utc(),
+    )
+
+
+def owns(membership: TenantMembership) -> bool:
+    """The member is an owner of the tenant (#738): an admin with the mark.
+    The mark on any other role is left from a version that didn't know it, and
+    says nothing."""
+    return membership.role == ROLE_ADMIN and membership.is_owner
+
+
+def owning() -> ColumnElement[bool]:
+    """`owns`, as a condition on `TenantMembership`."""
+    return and_(TenantMembership.role == ROLE_ADMIN, TenantMembership.is_owner)
+
+
+def nobody_owning() -> ColumnElement[bool]:
+    """No member of this `TenantMembership`'s tenant is `owning()`: the version
+    before made it, and the hourly job hasn't named its owners yet."""
+    other = aliased(TenantMembership)
+    return ~select(other.id).where(
+        other.tenant_id == TenantMembership.tenant_id, other.role == ROLE_ADMIN, other.is_owner
+    ).exists()
 
 
 class TenantMemberRead(BaseModel):
@@ -1056,6 +1139,11 @@ class TenantMemberRead(BaseModel):
     full_name: Optional[str] = None
     email: Optional[str] = None
     role: str
+    is_owner: bool
+    # When their access ends (#742), null = never.
+    access_ends_at: Optional[datetime] = None
+    # The sites they are kept to (#742), null = they see everything.
+    sites: Optional[SiteLimit] = None
     # Surfaced so the members UI can render the same avatar treatment as the
     # rest of the app (uploaded avatar → Gravatar → initials).
     avatar_base64: Optional[str] = None
@@ -1066,6 +1154,12 @@ class TenantWithRoleRead(TenantRead):
     """A tenant the caller belongs to, annotated with the caller's role.
     Used by the "list my tenants" endpoint."""
     role: str
+    # The caller is one of its owners (#738); the role is then `admin`.
+    is_owner: bool
+    # When the caller's access ends (#742), null = never.
+    access_ends_at: Optional[datetime] = None
+    # The sites the caller is kept to (#742), null = they see everything.
+    sites: Optional[SiteLimit] = None
     # True when the workspace requires MFA and the caller doesn't meet it
     # (#414; a session opened with a passkey does): listed, so the switcher
     # can say why, but closed to them.
@@ -1103,18 +1197,58 @@ class TenantInvitation(SQLModel, table=True):
         default=None, foreign_key="user.id", ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    # Until when it can be accepted: not the end of the access it gives.
     expires_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
+    # The end of that access (#742), NULL = never.
+    access_ends_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # Kept to some sites (#742): the ones in `TenantInvitationSite`, with the passwords
+    # of their Wi-Fis or without. A mark of its own, so that a list that lost
+    # its last site never reads as "every": read through `site_choice.py`.
+    sites_only: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    wifi_passwords: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+
+
+class TenantInvitationSite(SQLModel, table=True):
+    """A site whoever accepts the invitation is kept to (#742)."""
+    __tablename__ = "tenant_invitation_site"
+    invitation_id: UUID = Field(foreign_key="tenant_invitation.id", primary_key=True, ondelete="CASCADE")
+    site_id: UUID = Field(foreign_key="site.id", primary_key=True, index=True, ondelete="CASCADE")
+
+
+def _still_to_come(code: str) -> AfterValidator:
+    def check(value: datetime) -> datetime:
+        # Stored in UTC, where the last hours of the calendar don't exist for
+        # every offset (as `_check_last_seen`).
+        try:
+            value = value.astimezone(timezone.utc)
+        except OverflowError:
+            raise invalid(code)
+        if has_ended(value):
+            raise invalid(code)
+        return value
+
+    return AfterValidator(check)
+
+
+# When a viewer's or a manager's access ends (#742): aware, and still to come.
+AccessEnd = Annotated[AwareDatetime, _still_to_come("access_end_past"), OrUnixTime()]
 
 
 class InvitationCreate(BaseModel):
     identifier: str = Field(min_length=1, max_length=EMAIL_MAX)
     role: TenantRole
+    # When the access ends, null = never; not for an admin.
+    access_ends_at: Optional[AccessEnd] = None
+    # The sites they are kept to, null = everything; not for an admin.
+    sites: Optional[SiteLimitIn] = None
 
 
 class TenantInvitationRead(BaseModel):
     id: UUID
     identifier: str
     role: str
+    access_ends_at: Optional[datetime] = None
+    sites: Optional[SiteLimit] = None
     invited_by: Optional[str] = None
     created_at: datetime
     expires_at: datetime
@@ -1126,6 +1260,9 @@ class MyInvitationRead(BaseModel):
     tenant_name: str
     invited_by: Optional[str] = None
     role: str
+    access_ends_at: Optional[datetime] = None
+    # The names of the sites they will be kept to (#742), null = everything.
+    site_names: Optional[list[str]] = None
     expires_at: datetime
 
 
@@ -1133,6 +1270,9 @@ class InvitationLinkRead(BaseModel):
     tenant_name: str
     invited_by: Optional[str] = None
     role: str
+    access_ends_at: Optional[datetime] = None
+    # The names of the sites they will be kept to (#742), null = everything.
+    site_names: Optional[list[str]] = None
     email: Optional[str] = None
     expires_at: datetime
     can_register: bool
@@ -1153,8 +1293,14 @@ class InvitationRegister(BaseModel):
     take_email: bool = False
 
 
-class MemberRoleUpdate(BaseModel):
-    role: TenantRole
+class MemberUpdate(RefusesNull, BaseModel):
+    """What is left out stays as it is."""
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"role"})
+    role: Optional[TenantRole] = None
+    # When the access ends, null = never; not for an admin.
+    access_ends_at: Optional[AccessEnd] = None
+    # The sites they are kept to, null = everything; not for an admin.
+    sites: Optional[SiteLimitIn] = None
 
 
 # =====================================================================
@@ -1242,6 +1388,10 @@ def _stored_limits(value: Any) -> Any:
 StoredTokenLimits = Annotated[TokenLimits, BeforeValidator(_stored_limits)]
 
 
+# When a token stops working (#741): aware, and still to come.
+TokenExpiry = Annotated[AwareDatetime, _still_to_come("token_expiry_past"), OrUnixTime()]
+
+
 class TenantToken(SQLModel, table=True):
     __tablename__ = "tenant_token"
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -1260,6 +1410,11 @@ class TenantToken(SQLModel, table=True):
     limits: Optional[dict] = Field(
         default=None, sa_column=Column("limits", JSON(none_as_null=True), nullable=True)
     )
+    # From this moment on it is refused (#741). NULL = never.
+    expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # Kept to some sites (#742), as `TenantMembership`: the ones in `TenantTokenSite`.
+    sites_only: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    wifi_passwords: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
     # Who minted the token. SET NULL if that user is later deleted — the
     # token keeps working; we just lose the "created by" attribution.
     created_by: Optional[UUID] = Field(
@@ -1269,11 +1424,22 @@ class TenantToken(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
+class TenantTokenSite(SQLModel, table=True):
+    """A site a service token is kept to (#742)."""
+    __tablename__ = "tenant_token_site"
+    token_id: UUID = Field(foreign_key="tenant_token.id", primary_key=True, ondelete="CASCADE")
+    site_id: UUID = Field(foreign_key="site.id", primary_key=True, index=True, ondelete="CASCADE")
+
+
 class TenantTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX)
     role: TokenRole
     # What it reads and writes (#688); omitted = no limits.
     limits: Optional[TokenLimitsIn] = None
+    # When it stops working (#741); omitted = never.
+    expires_at: Optional[TokenExpiry] = None
+    # The sites it is kept to (#742); omitted = everything its role allows.
+    sites: Optional[SiteLimitIn] = None
 
 
 class TenantTokenRead(BaseModel):
@@ -1288,6 +1454,10 @@ class TenantTokenRead(BaseModel):
     # The address of that call; null once older than the audit log keeps.
     last_used_from: Optional[str] = None
     limits: Optional[StoredTokenLimits] = None
+    # When it stops working, or stopped; null = never.
+    expires_at: Optional[datetime] = None
+    # The sites it is kept to (#742), null = all; with none left it sees nothing.
+    sites: Optional[SiteLimit] = None
 
 
 class TenantTokenCreated(TenantTokenRead):
@@ -1296,13 +1466,17 @@ class TenantTokenCreated(TenantTokenRead):
 
 
 class TenantTokenUpdate(RefusesNull, BaseModel):
-    """Partial update: rename and/or switch role (manager<->viewer), and
-    change what the token reads and writes (#688; null = everything its role
-    allows). The token value itself is immutable — rotate by deleting + re-minting."""
+    """Partial update: rename and/or switch role (manager<->viewer), change
+    what the token reads and writes (#688; null = everything its role allows),
+    when it expires (#741; null = never) and the sites it is kept to (#742;
+    null = all). The token value itself is
+    immutable — rotate by deleting + re-minting."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "role"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     role: Optional[TokenRole] = None
     limits: Optional[TokenLimitsIn] = None
+    expires_at: Optional[TokenExpiry] = None
+    sites: Optional[SiteLimitIn] = None
 
 
 # =====================================================================
@@ -1833,6 +2007,10 @@ Ipv4Subnet = Annotated[str, _normalized(_normalize_ipv4_subnet, "cidr_invalid"),
 NetworkAddress = Annotated[str, _normalized(_normalize_ip, "ip_format_invalid"), schema_doc.IP_ANY]
 # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
 Vlan = Annotated[Int, _within(1, 4094, "vlan_out_of_range")]
+# Several, as text (#632): blank = null.
+VlanRanges = Annotated[
+    Optional[str], AfterValidator(vlan_ranges.normalize), schema_doc.VLAN_RANGES.but(blank_ok=True)
+]
 
 
 class NetworkBase(SQLModel):
@@ -2184,9 +2362,9 @@ class Interface(InterfaceBase, table=True):
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
-class InterfaceCreate(InterfaceBase):
+class FirstInterface(InterfaceBase):
+    """An interface saved together with its host (`HostCreate.interface`)."""
     network_id: Optional[UUID] = None
-    host_id: UUID
     wifi_id: Optional[UUID] = None
     # The APs it joins (#363); empty = any AP broadcasting the Wi-Fi.
     wifi_ap_ids: List[UUID] = Field(default_factory=list, max_length=64)
@@ -2226,6 +2404,10 @@ class InterfaceCreate(InterfaceBase):
         if error:
             raise error
         return self
+
+
+class InterfaceCreate(FirstInterface):
+    host_id: UUID
 
 
 class InterfaceRead(InterfaceBase):
@@ -2591,6 +2773,9 @@ class HostCreate(HostBase):
     # The full eligible HA placement set (including the primary). When omitted
     # but `parent_host_id` is set, the set defaults to [parent_host_id].
     parent_host_ids: IdList = []
+    # Saved with the host, or neither is (#742): from the first moment the
+    # host is at the site of this interface's network.
+    interface: Optional[FirstInterface] = None
 
 
 class HostRead(HostBase):
@@ -3546,6 +3731,13 @@ class AppliancePortBase(SQLModel):
     # supplies or takes, never both; an access point's is on the appliance.
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     role: PortRole = Field(default=PORT_ROLE_DEFAULT, max_length=10)
+    # The VLANs it carries (#632). Plain ids, never links to networks; the
+    # same one may be in both: what arrives untagged and what leaves tagged
+    # are two settings. Null = not recorded.
+    untagged_vlan: Optional[Vlan] = Field(
+        default=None, description="The VLAN of what arrives untagged (PVID, native VLAN); null = not recorded.",
+    )
+    tagged_vlans: VlanRanges = Field(default=None, max_length=vlan_ranges.VLAN_RANGES_MAX)
     # A virtual appliance's port is one of its virtual NICs (#584); a front
     # panel's port has none here.
     mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
@@ -3647,6 +3839,14 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
     # Omit to leave as is, null = the port takes no PoE (#634).
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     role: Optional[PortRole] = Field(default=None, max_length=10)
+    # Omit to leave as is, null = not recorded.
+    untagged_vlan: Optional[Vlan] = None
+    tagged_vlans: VlanRanges = Field(default=None, max_length=vlan_ranges.VLAN_RANGES_MAX)
+    whole_bond: Optional[bool] = Field(
+        default=None,
+        description="`true` gives the VLANs this save sends to every port of the bond the port is in: a switch "
+        "sets them on the LAG, not on one member.",
+    )
     # A virtual appliance's port only.
     mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     # Replaces the set; omitted or null keeps it.
@@ -4098,6 +4298,16 @@ class NetworkApplianceCreate(NetworkApplianceBase):
         return self
 
 
+class ApplianceDuplicate(SQLModel):
+    """What a copy of an appliance (#758) has of its own."""
+    name: str = Field(max_length=NAME_MAX)
+    # Omit or send null for the original's site.
+    site_id: Optional[UUID] = None
+    # False leaves the ports without a label, where the labels say what is
+    # plugged in.
+    copy_labels: bool = True
+
+
 class ApplianceRead(NetworkApplianceBase):
     id: UUID
     site_id: UUID
@@ -4196,6 +4406,26 @@ class AppliancePortsPoe(BaseModel):
     @model_validator(mode="after")
     def _check_standard(self):
         poe_with_standard(self.poe, self.poe_standard)
+        return self
+
+
+class AppliancePortsVlans(BaseModel):
+    """PUT /api/appliances/{id}/ports-vlans (#632): the VLANs of a group of
+    ports, all or none. The tagged ones are set, added or taken off, one of
+    the three."""
+    port_ids: List[UUID] = Field(min_length=1, max_length=PANEL_PORTS_MAX)
+    untagged_vlan: Optional[Vlan] = Field(default=None, description="Omitted: each port keeps its own; null clears it.")
+    tagged_vlans: VlanRanges = Field(
+        default=None, max_length=vlan_ranges.VLAN_RANGES_MAX,
+        description="Replaces what each port has. Omitted: each keeps its own; null clears it.",
+    )
+    add_tagged: VlanRanges = Field(default=None, max_length=vlan_ranges.VLAN_RANGES_MAX)
+    remove_tagged: VlanRanges = Field(default=None, max_length=vlan_ranges.VLAN_RANGES_MAX)
+
+    @model_validator(mode="after")
+    def _check_one_way(self):
+        if ("tagged_vlans" in self.model_fields_set) + bool(self.add_tagged) + bool(self.remove_tagged) > 1:
+            raise invalid("port_vlans_one_way")
         return self
 
 
@@ -4411,7 +4641,10 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=USERNAME_MAX)
+    username: str = Field(
+        min_length=1, max_length=max(USERNAME_MAX, EMAIL_MAX),
+        description="The account's username, or its email.",
+    )
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
@@ -4439,7 +4672,9 @@ class AccountDeletionWorkspace(BaseModel):
     name: str
     outcome: Literal["deleted", "kept"]
     other_members: int
-    # Its other admins are all going too, the last of them then: it is not
+    # Those of them who are admins: they don't keep it, only an owner does.
+    other_admins: int
+    # Its other owners are all going too, the last of them then: it is not
     # deleted before.
     others_until: Optional[datetime]
 
@@ -4568,6 +4803,25 @@ class UserApiToken(SQLModel, table=True):
     limits: Optional[dict] = Field(
         default=None, sa_column=Column("limits", JSON(none_as_null=True), nullable=True)
     )
+    # From this moment on it is refused (#741). NULL = never.
+    expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # Kept to some workspaces (#741): Personal when `in_personal`, and the ones
+    # in `UserApiTokenWorkspace`. False = every workspace of the person. A mark
+    # of its own, so that a list that lost its last workspace never reads as
+    # "every": read them together, through `token_workspaces`.
+    kept: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    in_personal: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+
+
+class UserApiTokenWorkspace(SQLModel, table=True):
+    """A shared workspace a kept token works in (#741). It names the person's
+    MEMBERSHIP: when that ends, however it ends, the token loses the workspace
+    with it, and being invited again doesn't give it back."""
+    __tablename__ = "user_api_token_workspace"
+    token_id: UUID = Field(foreign_key="user_api_token.id", primary_key=True, ondelete="CASCADE")
+    membership_id: UUID = Field(
+        foreign_key="tenant_membership.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
 
 
 ApiTokenScope = Annotated[str, _one_of(API_TOKEN_SCOPES, "api_token_scope_invalid")]
@@ -4664,22 +4918,46 @@ class AccountDeletionProgress(BaseModel):
     email_sent: Optional[bool]
 
 
+class TokenWorkspaces(BaseModel):
+    """The workspaces a personal token is kept to (#741). An answer with
+    neither is a token that lost them all: it works nowhere."""
+    personal: bool = False
+    tenant_ids: List[UUID] = PydanticField(default_factory=list, max_length=1000)
+
+
+def _check_workspaces(value: TokenWorkspaces) -> TokenWorkspaces:
+    if not value.personal and not value.tenant_ids:
+        raise invalid("token_workspaces_empty")
+    return value
+
+
+TokenWorkspacesIn = Annotated[TokenWorkspaces, AfterValidator(_check_workspaces)]
+
+
 class UserApiTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX)
     scope: ApiTokenScope
     # What it reads and writes (#688); omitted = no limits.
     limits: Optional[TokenLimitsIn] = None
+    # When it stops working (#741); omitted = never.
+    expires_at: Optional[TokenExpiry] = None
+    # Where it works (#741); omitted = every workspace, future ones too.
+    workspaces: Optional[TokenWorkspacesIn] = None
 
 
 class UserApiTokenUpdate(RefusesNull, BaseModel):
     """Rename, lower the scope (#386) and/or change what the token reads and
-    writes (#688; null = everything its scope allows). Each field is optional, an omitted one is left
-    as it is. The scope only goes down (`read-write` → `read`); more is a new
-    token (#319), refused in the route."""
+    writes (#688; null = everything its scope allows), when it expires (#741;
+    null = never) and where it works (null = every workspace). Each field is
+    optional, an omitted one is left as it is. The scope only goes down
+    (`read-write` → `read`); more is a new token (#319), refused in the
+    route."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "scope"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     scope: Optional[ApiTokenScope] = None
     limits: Optional[TokenLimitsIn] = None
+    expires_at: Optional[TokenExpiry] = None
+    workspaces: Optional[TokenWorkspacesIn] = None
 
 
 class UserApiTokenRead(BaseModel):
@@ -4692,6 +4970,10 @@ class UserApiTokenRead(BaseModel):
     # The address of that call; null once older than the audit log keeps.
     last_used_from: Optional[str] = None
     limits: Optional[StoredTokenLimits] = None
+    # When it stops working, or stopped; null = never.
+    expires_at: Optional[datetime] = None
+    # Null = every workspace of the person, future ones too.
+    workspaces: Optional[TokenWorkspaces] = None
 
 
 class UserApiTokenCreated(UserApiTokenRead):

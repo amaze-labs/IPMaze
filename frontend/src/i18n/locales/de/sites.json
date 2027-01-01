@@ -263,6 +263,8 @@
   },
   "links": {
     "unknownSite": "Unbekannter Standort",
+    "anotherSite": "Ein anderer Standort",
+    "hiddenAddress": "verborgen",
     "noOtherSite": "kein anderer Standort",
     "title": "Verbindungen zu anderen Standorten",
     "peerSites_one": "<mono>{{count}}</mono> Gegenstandort",

@@ -577,6 +577,35 @@ def test_a_poe_port_keeps_poe_with_no_standard(tmp_path):
     assert rows == [(1, 1), (2, 0)]
 
 
+def test_a_port_starts_with_no_vlan_recorded(tmp_path):
+    """#632: nothing is filled in, and going back loses only the two columns."""
+    db = tmp_path / "vlans.db"
+    _alembic(db, "upgrade", "a6e2d4b8c057")
+    con = sqlite3.connect(db)
+    user, site, sw = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network_appliance", id=sw, site_id=site, user_id=user, name="sw-probe", kind="switch")
+    _insert(con, "appliance_port", appliance_id=sw, number=1, label="lan", speed="1G", poe=1, role="uplink")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "c4e19a7d3b62")
+    con = sqlite3.connect(db)
+    kept = "SELECT number, label, speed, poe, role FROM appliance_port"
+    before = con.execute(kept).fetchall()
+    assert con.execute("SELECT untagged_vlan, tagged_vlans FROM appliance_port").fetchall() == [(None, None)]
+    con.execute("UPDATE appliance_port SET untagged_vlan = 10, tagged_vlans = '20-30'")
+    con.commit()
+    con.close()
+    assert before == [(1, "lan", "1G", 1, "uplink")]
+
+    _alembic(db, "downgrade", "a6e2d4b8c057")
+    con = sqlite3.connect(db)
+    assert con.execute(kept).fetchall() == before
+    con.close()
+
+
 def test_an_internet_line_on_an_interface_and_back(tmp_path):
     """#597: a port's line survives both ways; a line has exactly one of the
     port and the interface; the downgrade drops only the interface's."""
@@ -1255,4 +1284,248 @@ def test_the_routers_shown_behind_a_vip_are_recorded(tmp_path):
     con = sqlite3.connect(db)
     assert con.execute("SELECT count(*) FROM vip").fetchone() == (6,)
     assert con.execute("SELECT count(*) FROM network_appliance").fetchone() == (7,)
+    con.close()
+
+
+def test_who_had_hidden_personal_has_none_after_the_upgrade(tmp_path):
+    """#735: only with a tenant to go to. Nobody is asked to choose."""
+    db = tmp_path / "personal.db"
+    _alembic(db, "upgrade", "24a33255d725")
+    con = sqlite3.connect(db)
+    tenant = uuid.uuid4().hex
+    _insert(con, "tenant", id=tenant, name="Acme Labs")
+    users = {
+        name: uuid.uuid4().hex for name in ("shown", "shown-in-a-tenant", "hidden-in-a-tenant", "hidden-in-none")
+    }
+    for name, id_ in users.items():
+        _insert(con, "user", id=id_, username=name, username_key=name,
+                hide_personal_workspace=int(name.startswith("hidden")))
+        if name.endswith("in-a-tenant"):
+            _insert(con, "tenant_membership", tenant_id=tenant, user_id=id_, role="admin")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "e7a4f71e00b2")
+    con = sqlite3.connect(db)
+    assert dict(con.execute('SELECT username, personal_workspace FROM "user"')) == {
+        "shown": 1, "shown-in-a-tenant": 1, "hidden-in-a-tenant": 0, "hidden-in-none": 1,
+    }
+    con.close()
+
+    _alembic(db, "downgrade", "24a33255d725")
+    con = sqlite3.connect(db)
+    assert {name for (name,) in con.execute('SELECT username FROM "user" WHERE hide_personal_workspace')} == {
+        "hidden-in-a-tenant", "hidden-in-none",
+    }
+    assert con.execute("SELECT count(*) FROM tenant_membership").fetchone() == (2,)
+    con.close()
+
+
+def _membership_table(con) -> tuple:
+    """What a rebuild could lose: the unique constraint, the indexes and what
+    the foreign keys do on a delete."""
+    [(sql,)] = con.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tenant_membership'")
+    keys = {(row[2], row[3], row[4], row[6]) for row in con.execute("PRAGMA foreign_key_list(tenant_membership)")}
+    indexes = {
+        name for (name,) in con.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'tenant_membership' AND sql NOT NULL")
+    }
+    return "uq_membership_tenant_user" in sql, indexes, keys
+
+
+def test_every_admin_is_an_owner_after_the_upgrade(tmp_path):
+    """#738: nobody loses anything they could do. Down and up again too."""
+    db = tmp_path / "owners.db"
+    _alembic(db, "upgrade", "e7a4f71e00b2")
+    con = sqlite3.connect(db)
+    people = {"alice": "admin", "bob": "admin", "carol": "manager", "dave": "viewer"}
+    tenants = {name: uuid.uuid4().hex for name in ("Acme Labs", "Nobody's")}
+    for name, id_ in tenants.items():
+        _insert(con, "tenant", id=id_, name=name)
+    for name, role in people.items():
+        id_ = uuid.uuid4().hex
+        _insert(con, "user", id=id_, username=name, username_key=name)
+        _insert(con, "tenant_membership", tenant_id=tenants["Acme Labs"], user_id=id_, role=role)
+        if role == "viewer":
+            _insert(con, "tenant_membership", tenant_id=tenants["Nobody's"], user_id=id_, role=role)
+    con.commit()
+    before = _membership_table(con)
+    rows = set(con.execute("SELECT id, tenant_id, user_id, role FROM tenant_membership"))
+    con.close()
+    assert before[0] and len(before[1]) == 2
+    assert {(table, on_delete) for table, _, _, on_delete in before[2]} == {("tenant", "CASCADE"), ("user", "CASCADE")}
+
+    for step in ("upgrade", "downgrade", "upgrade"):
+        _alembic(db, step, "b5d8c2f4a917" if step == "upgrade" else "e7a4f71e00b2")
+        con = sqlite3.connect(db)
+        assert _membership_table(con) == before
+        assert set(con.execute("SELECT id, tenant_id, user_id, role FROM tenant_membership")) == rows
+        if step == "upgrade":
+            assert dict(con.execute(
+                'SELECT u.username, m.is_owner FROM tenant_membership m JOIN "user" u ON u.id = m.user_id'
+            )) == {"alice": 1, "bob": 1, "carol": 0, "dave": 0}
+            # What the version before writes: no mark.
+            con.execute("PRAGMA foreign_keys = ON")
+            con.execute(
+                "INSERT INTO tenant_membership (id, tenant_id, user_id, role, created_at, updated_at)"
+                " SELECT ?, ?, id, 'admin', '2026-01-01', '2026-01-01' FROM \"user\" WHERE username = 'carol'",
+                (uuid.uuid4().hex, tenants["Nobody's"]))
+            assert con.execute("SELECT is_owner FROM tenant_membership WHERE tenant_id = ? AND role = 'admin'",
+                               (tenants["Nobody's"],)).fetchone() == (0,)
+            con.rollback()
+        con.close()
+
+
+def test_token_expiry_and_workspaces_there_and_back(tmp_path):
+    """#741: the tokens there never expire and work everywhere, as before.
+    Going back, the version before knows neither rule: a token that expires or
+    is kept to some workspaces stops working, the others keep theirs."""
+    db = tmp_path / "tokens.db"
+    _alembic(db, "upgrade", "b5d8c2f4a917")
+    user, tenant, member, old, svc, kept, ends, svc_ends = (uuid.uuid4().hex for _ in range(8))
+    con = sqlite3.connect(db)
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "tenant", id=tenant, name="site-a")
+    _insert(con, "tenant_membership", id=member, tenant_id=tenant, user_id=user, role="admin")
+    _insert(con, "user_api_token", id=old, user_id=user, token_hash="hash-old", scope="read")
+    _insert(con, "tenant_token", id=svc, tenant_id=tenant, token_hash="hash-svc", role="viewer")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT id, token_hash, expires_at, kept, in_personal FROM user_api_token").fetchall() == [
+        (old, "hash-old", None, 0, 0)
+    ]
+    assert con.execute("SELECT id, token_hash, expires_at FROM tenant_token").fetchall() == [(svc, "hash-svc", None)]
+    _insert(con, "user_api_token", id=kept, user_id=user, token_hash="hash-kept", scope="read", kept=1)
+    _insert(con, "user_api_token_workspace", token_id=kept, membership_id=member)
+    _insert(con, "user_api_token", id=ends, user_id=user, token_hash="hash-ends", scope="read",
+            expires_at="2050-01-01 00:00:00.000000")
+    _insert(con, "tenant_token", id=svc_ends, tenant_id=tenant, token_hash="hash-svc-ends", role="viewer",
+            expires_at="2050-01-01 00:00:00.000000")
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "b5d8c2f4a917")
+
+    con = sqlite3.connect(db)
+    hashes = dict(con.execute("SELECT id, token_hash FROM user_api_token UNION SELECT id, token_hash FROM tenant_token"))
+    con.close()
+    assert hashes == {
+        old: "hash-old", svc: "hash-svc",
+        kept: f"kept-{kept}", ends: f"expiring-{ends}", svc_ends: f"expiring-{svc_ends}",
+    }
+
+
+def test_access_end_date_there_and_back(tmp_path):
+    """#742: who is there or invited has no end date, as before. Going back,
+    the version before doesn't know the rule: who has one is out of the tenant,
+    with their default workspace moved, and so are the invitations with one."""
+    db = tmp_path / "access.db"
+    _alembic(db, "upgrade", "d9a3f6c81e52")
+    acme, other, stays, ends, bare, ada, token, inv, dated = (uuid.uuid4().hex for _ in range(9))
+    con = sqlite3.connect(db)
+    for tenant in (acme, other):
+        _insert(con, "tenant", id=tenant, name=tenant)
+    for user, role, personal in ((stays, "viewer", 1), (ends, "manager", 1), (bare, "viewer", 0), (ada, "admin", 1)):
+        _insert(con, "user", id=user, username=user, default_tenant_id=acme, personal_workspace=personal)
+        _insert(con, "tenant_membership", id=user, tenant_id=acme, user_id=user, role=role)
+    _insert(con, "tenant_membership", id=other, tenant_id=other, user_id=bare, role="viewer")
+    _insert(con, "user_api_token", id=token, user_id=ends, token_hash="hash", scope="read", kept=1)
+    _insert(con, "user_api_token_workspace", token_id=token, membership_id=ends)
+    _insert(con, "tenant_invitation", id=inv, tenant_id=acme, role="viewer", identifier="bob",
+            expires_at="2050-01-01 00:00:00.000000")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT count(*), count(access_ends_at) FROM tenant_membership").fetchone() == (5, 0)
+    assert con.execute("SELECT id, access_ends_at FROM tenant_invitation").fetchall() == [(inv, None)]
+    assert con.execute("SELECT count(*) FROM user_api_token_workspace").fetchone() == (1,)
+    con.execute(
+        "UPDATE tenant_membership SET access_ends_at = '2050-01-01 00:00:00.000000' WHERE id IN (?, ?, ?)",
+        (ends, bare, ada),  # on ada, an admin, it says nothing
+    )
+    _insert(con, "tenant_invitation", id=dated, tenant_id=acme, role="viewer", identifier="carol",
+            expires_at="2050-01-01 00:00:00.000000", access_ends_at="2050-01-01 00:00:00.000000")
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "d9a3f6c81e52")
+
+    con = sqlite3.connect(db)
+    assert {i for i, in con.execute("SELECT id FROM tenant_membership")} == {stays, ada, other}
+    assert con.execute("SELECT id FROM tenant_invitation").fetchall() == [(inv,)]
+    assert con.execute("SELECT count(*) FROM user_api_token_workspace").fetchone() == (0,)
+    assert dict(con.execute('SELECT id, default_tenant_id FROM "user"')) == {
+        stays: acme, ada: acme, ends: None, bare: other,
+    }
+    con.close()
+
+
+def test_access_to_some_sites_there_and_back(tmp_path):
+    """#742: who is there or invited, and every service token, sees everything,
+    as before. Going back, the version before doesn't know the rule: who is
+    kept to some sites is out of the tenant, their invitations and the tokens
+    kept to some are gone, and what those made stays."""
+    db = tmp_path / "sites.db"
+    _alembic(db, "upgrade", "c4e19a7d3b62")
+    acme, other, stays, kept, bare, ada, token, inv, kept_inv, svc, kept_svc, site, address = (
+        uuid.uuid4().hex for _ in range(13)
+    )
+    con = sqlite3.connect(db)
+    for tenant in (acme, other):
+        _insert(con, "tenant", id=tenant, name=tenant)
+    for user, role, personal in ((stays, "viewer", 1), (kept, "manager", 1), (bare, "viewer", 0), (ada, "admin", 1)):
+        _insert(con, "user", id=user, username=user, default_tenant_id=acme, personal_workspace=personal)
+        _insert(con, "tenant_membership", id=user, tenant_id=acme, user_id=user, role=role)
+    _insert(con, "tenant_membership", id=other, tenant_id=other, user_id=bare, role="viewer")
+    _insert(con, "user_api_token", id=token, user_id=kept, token_hash="hash", scope="read", kept=1)
+    _insert(con, "user_api_token_workspace", token_id=token, membership_id=kept)
+    _insert(con, "tenant_invitation", id=inv, tenant_id=acme, role="viewer", identifier="bob",
+            expires_at="2050-01-01 00:00:00.000000")
+    for i in (svc, kept_svc):
+        _insert(con, "tenant_token", id=i, tenant_id=acme, name=i, role="manager", token_hash=i)
+    _insert(con, "site", id=site, name="Milan", tenant_id=acme, created_by_token_id=kept_svc)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "c7f3a9e1d468")
+
+    con = sqlite3.connect(db)
+    for table, rows in (("tenant_membership", 5), ("tenant_invitation", 1), ("tenant_token", 2)):
+        assert con.execute(f"SELECT count(*), sum(sites_only), sum(wifi_passwords) FROM {table}").fetchone() == (
+            rows, 0, 0)
+        assert con.execute(f"SELECT count(*) FROM {table}_site").fetchone() == (0,)
+    assert con.execute("SELECT count(*) FROM user_api_token_workspace").fetchone() == (1,)
+    con.execute("UPDATE tenant_membership SET sites_only = 1 WHERE id IN (?, ?, ?)", (kept, bare, ada))
+    con.execute("UPDATE tenant_token SET sites_only = 1 WHERE id = ?", (kept_svc,))
+    _insert(con, "tenant_invitation", id=kept_inv, tenant_id=acme, role="viewer", identifier="carol",
+            expires_at="2050-01-01 00:00:00.000000", sites_only=1)
+    _insert(con, "tenant_membership_site", membership_id=kept, site_id=site)
+    _insert(con, "tenant_invitation_site", invitation_id=kept_inv, site_id=site)
+    _insert(con, "tenant_token_site", token_id=kept_svc, site_id=site)
+    _insert(con, "token_address", id=address, tenant_token_id=kept_svc, ip="203.0.113.7")
+    _insert(con, "audit_event", id=address, action="site.create", actor_token_id=kept_svc, actor_label="svc")
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "c4e19a7d3b62")
+
+    con = sqlite3.connect(db)
+    assert {i for i, in con.execute("SELECT id FROM tenant_membership")} == {stays, ada, other}
+    assert con.execute("SELECT id FROM tenant_invitation").fetchall() == [(inv,)]
+    assert con.execute("SELECT id FROM tenant_token").fetchall() == [(svc,)]
+    assert con.execute("SELECT id, created_by_token_id FROM site").fetchall() == [(site, None)]
+    assert con.execute("SELECT id, actor_token_id FROM audit_event").fetchall() == [(address, None)]
+    for table in ("token_address", "user_api_token_workspace"):
+        assert con.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
+    assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert dict(con.execute('SELECT id, default_tenant_id FROM "user"')) == {
+        stays: acme, ada: acme, kept: None, bare: other,
+    }
     con.close()

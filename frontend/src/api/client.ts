@@ -1,9 +1,10 @@
 import i18n, { locale } from "@/i18n";
 
-import { isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember, signedInAccount, wifiSwaps } from "./offlineCache";
+import { copyCut, isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember, signedInAccount } from "./offlineCache";
 
-// Active tenant scope for the whole SPA. `null` means "Personal" scope
-// (no header sent — the backend falls back to personal, tenant_id IS NULL).
+// Active tenant scope for the whole SPA. `null` means no header sent, which
+// is "Personal" scope (tenant_id IS NULL) — or, for an account without a
+// personal workspace (#735), no scope at all: a scoped call is then a 409.
 // Owned by TenantContext, which is the single writer via setActiveTenantId;
 // apiFetch reads it on every request so a scope switch instantly applies to
 // all subsequent calls without threading the id through every call site.
@@ -197,7 +198,7 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
 
   // Network first, then the copy saved on this device (#331, offlineCache.ts).
   const cacheable = isCacheable(opts.method, url);
-  const asked = wifiSwaps(scope);
+  const asked = copyCut();
   const fromCopy = async () => {
     const saved = cacheable ? await recall(url, scope) : undefined;
     if (saved) markServedFromCopy(saved);
@@ -285,6 +286,15 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     // again, TenantContext the workspaces.
     if (body.code === "account_suspended") {
       window.dispatchEvent(new CustomEvent("ipmaze:account-suspended"));
+    }
+    // The workspace asked for isn't this account's any more (#735): the tenant
+    // was deleted or left, or Personal was removed in another tab.
+    if (body.code === "personal_workspace_missing" || body.code === "not_a_member") {
+      window.dispatchEvent(new CustomEvent("ipmaze:workspace-gone"));
+    }
+    // Kept to other sites than this tab knows (#742).
+    if (body.code === "site_access_route" || body.code === "wifi_passwords_hidden") {
+      window.dispatchEvent(new CustomEvent("ipmaze:access-changed"));
     }
     if (body.code === "workspace_closing") {
       window.dispatchEvent(new CustomEvent("ipmaze:workspace-closing"));

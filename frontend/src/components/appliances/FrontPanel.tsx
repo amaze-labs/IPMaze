@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { airUplink, broadcasts, isAirPort, isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
+import { VlanTip } from "@/components/appliances/PortVlans";
+import { NO_VLAN_NAMES, type VlanNames } from "@/lib/vlans";
+import { airUplink, broadcasts, isAirPort, isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec, peerHidden } from "@/lib/appliances";
 import { uplinkKind } from "@/lib/uplinks";
 import { portShape, resolvePanel, type Cell, type HoleCell } from "@/lib/panelLayout";
 import { cellMark, portName, printedNumber } from "@/lib/ports";
@@ -12,6 +14,7 @@ import { poeName, poeShort, poeSupply, suppliesPoe, takesPoe } from "@/lib/poe";
 import { PoeStrip } from "@/components/common/Poe";
 import { RadioBadge } from "@/components/appliances/RadioBadge";
 import { cn } from "@/lib/utils";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 
 type GridTrack = { kind: "copper" | "cage" | "cell" | "gap" } | { kind: "handle"; block: number; after: number };
 
@@ -56,6 +59,7 @@ const sameDrop = (a: PanelDrop | null, b: PanelDrop | null) => JSON.stringify(a)
  */
 export function FrontPanel({
   appliance,
+  vlanNames = NO_VLAN_NAMES,
   layout,
   size = "lg",
   selectedIds,
@@ -76,6 +80,8 @@ export function FrontPanel({
   appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout" | "wireless_path" | "integrated_ap" | "wifis" | "wifi_clients">;
   /** A draft to draw instead of the saved layout (the editor's preview). */
   layout?: PanelLayout | null;
+  /** What the site's VLANs are called, for the tooltips. */
+  vlanNames?: VlanNames;
   size?: "sm" | "lg";
   /** The selected port, or a bond's members being picked. */
   selectedIds?: ReadonlySet<string>;
@@ -173,7 +179,7 @@ export function FrontPanel({
     // A WAN port on its recorded Internet line is in use (#522), a cable or not.
     // An access point's uplink over the air (#580): in use, by no cable.
     const air = isAirPort(appliance, p) ? airUplink(appliance) : null;
-    const state = air ? "air" : fresh ? "new" : onLine(p) ? "line" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
+    const state = air ? "air" : fresh ? "new" : onLine(p) ? "line" : peerHidden(p) ? "hidden" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
     const cls = cn(
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
       lg ? cn(tall ? "h-10" : "h-7", "rounded-[6px] text-[10.5px]") : "h-3 rounded-[3px]",
@@ -181,6 +187,7 @@ export function FrontPanel({
       cage && !cell && (lg ? "rounded-[3px]" : "rounded-[2px]"),
       cell && "rounded-full gap-0.5",
       state === "free" && "bg-background text-default-500 dark:text-default-400",
+      state === "hidden" && "bg-default-300 text-default-700",
       state === "host" && "bg-success/85 text-black/70",
       state === "appliance" && "bg-appliance/90 text-black/70",
       state === "line" && "bg-danger/20 text-danger-700 dark:bg-danger/30 dark:text-danger-200",
@@ -216,7 +223,7 @@ export function FrontPanel({
           ) : (
             <span>{cellMark(p)}</span>
           ))}
-        {lg && supply && <PoeStrip supply={supply} state={p.poe_out} onCable={state === "host" || state === "appliance"} />}
+        {lg && supply && <PoeStrip supply={supply} state={p.poe_out} onCable={state === "host" || state === "appliance" || state === "hidden"} />}
         {p.bond_id && (
           <span aria-hidden className={cn("absolute inset-x-0 rounded-full bg-lag", lg ? "-bottom-[5px] h-0.5" : "-bottom-[3px] h-px")} />
         )}
@@ -250,12 +257,15 @@ export function FrontPanel({
             {addr && <span className="text-default-400"> · {addr}</span>}
             {p.peer.bond_name && <span className="text-default-400"> ({p.peer.bond_name})</span>}
           </span>
+        ) : peerHidden(p) ? (
+          <HiddenEnd />
         ) : p.uplink ? (
           <span className="text-default-600">→ {[uplinkKind(p.uplink), p.uplink.carrier].filter(Boolean).join(" · ")}</span>
         ) : (
           <span className="text-default-400">{t("common:states.free")}</span>
         )}
         {lag && <span className="font-mono text-lag-fg">{t("panel.lag", { name: lag })}</span>}
+        {!fresh && <VlanTip port={p} names={vlanNames} />}
         {(p.poe_out === "powered" || p.poe_out === "short") && p.peer?.poe_needed && (
           <span className={p.poe_out === "short" ? "text-danger" : "text-warning"}>
             {p.poe_out === "short"
@@ -279,6 +289,8 @@ export function FrontPanel({
         ? addr
           ? t("panel.aria.connectedAddr", { spec, peer: peerLabel(p.peer), addr })
           : t("panel.aria.connected", { spec, peer: peerLabel(p.peer) })
+        : peerHidden(p)
+          ? t("panel.aria.connected", { spec, peer: t("common:cantSee") })
         : p.uplink
           ? t("panel.aria.line", { spec, line: uplinkKind(p.uplink) })
           : t("panel.aria.free", { spec });
@@ -461,6 +473,7 @@ export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverv
       {item("h-2.5 w-2.5 rounded-[3px] bg-success", t("legend.toHost"))}
       {item("h-2.5 w-2.5 rounded-[3px] bg-appliance", t("legend.toAppliance"))}
       {airUplink(appliance) && item("h-2.5 w-2.5 rounded-[3px] border border-dashed border-appliance", t("legend.overAir"))}
+      {appliance.ports.some(peerHidden) && item("h-2.5 w-2.5 rounded-[3px] bg-default-300", t("legend.cantSee"))}
       {item("h-2.5 w-2.5 rounded-[3px] ring-1 ring-inset ring-foreground/25", t("legend.free"))}
       {item("h-0.5 w-3 rounded-full bg-lag", "LAG")}
       {item("h-2.5 w-2.5 rounded-[3px] ring-[1.5px] ring-inset ring-danger", "WAN")}

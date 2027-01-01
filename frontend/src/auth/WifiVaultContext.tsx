@@ -13,7 +13,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getWifiVault, wifiVaultKey, type WifiVaultState } from "@/api/endpoints/wifiVault";
-import type { Wifi } from "@/api/schemas";
+import { isEnterpriseSecurity, type Wifi } from "@/api/schemas";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { decryptSecret, isWifiSecret, openVault } from "@/lib/wifiVault";
@@ -42,7 +42,8 @@ const scopeId = (scope: string | null) => scope ?? "personal";
 
 export function WifiVaultProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { activeTenantId } = useTenant();
+  const { tenants, activeTenantId, hasPersonal } = useTenant();
+  const sites = tenants.find((w) => w.id === activeTenantId)?.sites;
   const queryClient = useQueryClient();
   const [keys, setKeys] = useState<Record<string, Unlocked>>({});
   // Decrypted values per key, so a re-render never decrypts twice.
@@ -54,7 +55,10 @@ export function WifiVaultProvider({ children }: { children: ReactNode }) {
   const { data: state } = useQuery({
     queryKey: wifiVaultKey(activeTenantId),
     queryFn: () => getWifiVault(),
-    enabled: !!user && !user.suspended,
+    // No workspace at all (#735): there is none to ask about.
+    enabled: !!user && !user.suspended && (activeTenantId !== null || hasPersonal)
+      // Nor for an access that isn't given the passwords (#742): a 403.
+      && (!sites || sites.wifi_passwords),
   });
 
   const setKeyFor = useCallback((scope: string | null, unlocked: Unlocked | undefined) => {
@@ -125,8 +129,12 @@ export function useWifiVault() {
 
 /** A Wi-Fi as the pages draw it: `password` in clear when the scope is
  *  unlocked (or was never encrypted), and `sealed` when it is an envelope
- *  this tab can't open — then `password` is null and nothing may show it. */
-export type OpenWifi = Wifi & { sealed: boolean };
+ *  this tab can't open — then `password` is null and nothing may show it.
+ *  `hidden`: this access isn't given the passwords (#742), so nobody can say
+ *  here whether one is recorded. An open or Enterprise network has none. */
+export type OpenWifi = Wifi & { sealed: boolean; hidden: boolean };
+
+const isHidden = (w: Wifi) => !!w._withheld?.includes("password") && !!w.security && !isEnterpriseSecurity(w.security);
 
 export function useOpenWifis(wifis: Wifi[] | undefined): OpenWifi[] | undefined {
   const { key, plain } = useWifiVault();
@@ -154,9 +162,9 @@ export function useOpenWifis(wifis: Wifi[] | undefined): OpenWifi[] | undefined 
   return useMemo(
     () =>
       wifis?.map((w) => {
-        if (!isWifiSecret(w.password)) return { ...w, sealed: false };
+        if (!isWifiSecret(w.password)) return { ...w, sealed: false, hidden: isHidden(w) };
         const p = known?.get(w.password);
-        return p !== undefined ? { ...w, password: p, sealed: false } : { ...w, password: null, sealed: true };
+        return p !== undefined ? { ...w, password: p, sealed: false, hidden: false } : { ...w, password: null, sealed: true, hidden: false };
       }),
     // `bump` re-runs this through the state change above.
     // eslint-disable-next-line react-hooks/exhaustive-deps

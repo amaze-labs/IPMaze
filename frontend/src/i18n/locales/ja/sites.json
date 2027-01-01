@@ -259,6 +259,8 @@
   },
   "links": {
     "unknownSite": "不明な拠点",
+    "anotherSite": "別の拠点",
+    "hiddenAddress": "非表示",
     "noOtherSite": "他の拠点なし",
     "title": "他の拠点との接続",
     "peerSites_other": "相手の拠点 <mono>{{count}}</mono>",

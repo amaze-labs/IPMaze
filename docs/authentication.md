@@ -56,13 +56,18 @@ email) or control characters. Accounts created before these rules keep their nam
 and sign in as before; two of them whose names differ only in case both
 stay.
 
+People sign in with their username or their email; the case of the email doesn't
+count. An address still waiting for its link is not the account's email yet, so until it
+is confirmed only the username works. Of the accounts that share an address
+from before the rule above, the email signs in to the one that holds it.
+
 Passwords need at least 15 characters and nothing else: no required digits or
 symbols, following NIST SP 800-63B. A passphrase is the intended use.
 `PASSWORD_BREACH_CHECK_ENABLED=true` also refuses passwords known from
 breaches. Each user edits their profile and avatar in *Settings →
 Profile*, and their password in *Settings → Security*.
 
-Login is limited to 5 attempts a minute per address and 5 per username. The
+Login is limited to 5 attempts a minute per IP address and 5 per username. The
 per-username limit stops a spray from many addresses at one account, but it
 must not let anyone keep you out by typing wrong passwords for your username.
 So once a username is over its limit, an address that has made no login
@@ -70,7 +75,9 @@ attempt for a minute still gets one try, and only the right password gets
 in; a wrong one answers `429` like the limit. Those tries are capped at 10 a
 minute per username. The trade-off: a spray from many addresses gets up to 15
 guesses a minute at one account instead of 5, and keeping an account locked
-out takes many addresses, not one.
+out takes many addresses, not one. An email typed in place of the username has
+the same limits, counted apart: sharing them would tell anyone which account an
+email belongs to.
 
 ## Two-factor authentication
 
@@ -288,7 +295,7 @@ the new one gets
 a short random suffix (`alice-a3f9c1d2`) rather than taking the existing
 account over. A local account is never handed to a provider identity
 (`OIDC_LINK_LOCAL_BY_USERNAME` is retired): to keep a local account's data,
-export it from that account (*Settings → Data*) and import it into the SSO
+export it from that account (*Manage workspace → Backup*) and import it into the SSO
 one.
 
 Register IPMaze at the provider as a confidential client with the redirect
@@ -341,18 +348,17 @@ authenticate with a token instead of a session:
 curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
 ```
 
-- **Personal tokens** (`ipmz_…`) — *Settings → API tokens*, as
+- **Personal tokens** (`ipmz_…`) — *Settings → Personal tokens*, as
   many as you like. *Create token* asks for its name (`prometheus`,
-  `backup-cron`), whether it only reads or writes too, and
+  `backup-cron`), [where it works](#where-a-token-works), whether it only
+  reads or writes too, [when it expires](#when-a-token-expires) and
   [what it can reach](#limited-tokens). Its scope in the API:
   - `read` — can only read (`GET`); anything else answers `403`. The right
     one for a scraper, an inventory export or a backup.
   - `read-write` — acts as you. In a shared workspace it never goes beyond
     your role there: held by a `viewer`, it is still read-only.
 
-  A personal token works on your personal workspace and on every shared one
-  you belong to (pick one with the `X-Tenant-ID` header, see
-  [API](api.md#workspaces-in-the-api)). It never expires and skips
+  Whoever has a personal token acts as you, without your password or
   two-factor. The list shows when each one was last used (to the minute), so
   a token nothing uses any more can be revoked with confidence; rename and
   revoke it from the same place. A `read-write` token can also be made
@@ -367,8 +373,9 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   workspace (members and roles, service tokens, deleting or converting it). A
   token that leaks with a script can't take the account or a workspace over.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
-  under *Service accounts & API tokens*, in the same window: *Read* (the role
-  `viewer` in the API) or *Read and write* (`manager`), and
+  under *Service tokens*, in the same window: *Read* (the role
+  `viewer` in the API) or *Read and write* (`manager`),
+  [when it expires](#when-a-token-expires) and
   [what it can reach](#limited-tokens). It belongs to the workspace, not to a
   person, so it keeps working when people leave; this is the right token for
   an integration. The list shows when each one was last used.
@@ -378,6 +385,40 @@ IPMaze keeps only a hash of it, so copy it then — a lost one is revoked and
 replaced, never recovered. (Tokens created before that are hashed too and
 keep working, but can't be shown again; a personal one from before several
 tokens existed became one named `API token`, scope `read-write`.)
+
+### Where a token works
+
+A service token works in its own workspace. A personal one works in one of
+these, chosen when you create it and changed at any time from the same place:
+
+- **the workspaces you pick**, your personal one included. The token is
+  refused in any other (`403`), those you join later too. When you leave one
+  it is no longer in the list, and being invited back doesn't put it back.
+  With none left the token works nowhere until you pick again;
+- **every workspace**: your personal one, if you have one, and every shared
+  one you belong to, now or later. Tokens made before there was a choice are
+  this kind.
+
+The choice only narrows: in each workspace your role there still decides what
+the token may do. A script says which workspace it wants with the `X-Tenant-ID`
+header, see [API](api.md#workspaces-in-the-api).
+
+Converting your personal workspace into a tenant, or removing it, takes it off
+the tokens kept to it: they don't follow the data into the tenant. When you
+convert a tenant into your personal workspace, the tokens kept to that tenant
+stop working there. If you already had an empty personal workspace, the tokens
+that work in it reach the data that arrives.
+
+### When a token expires
+
+A token, personal or service, can have an expiry: 30 days, 90 days, a year or
+a date you pick. In the web app it lasts until the end of that day, in your own
+time zone. Without one it works until you revoke it. From 14 days before, the
+list marks it.
+
+While the token works you can move its expiry or take it off. Once it has
+expired every call with it answers `401`, and it can only be deleted: more time
+would bring it back to life wherever it was left. Create a new one instead.
 
 ### Limited tokens
 
@@ -439,6 +480,21 @@ For a token that writes:
 
 What a client gets is in [API](api.md#what-a-limited-token-gets).
 
+### Service tokens kept to some sites
+
+A service token can be kept to some sites, like
+[a member](#access-to-some-sites): choose *Only these sites* when you create it
+or later, from the list. *Wi-Fi passwords too* is off until you tick it.
+
+- Both choices hold together: the sites say which records the token gets, its
+  [limits](#limited-tokens) which properties of them. The preview shows the
+  result of the two.
+- The token of a [speedtest agent](../integrations/speedtest/README.md) or a
+  [network scanner](../integrations/scanner/README.md) can be kept to its own
+  site: it reports there and sees no other. It needs the manager role to report, so it can also edit what is at that site, the site's
+  record included.
+- A personal token has no choice of its own: it sees what its owner sees.
+
 ### Where a token is used from
 
 The list says when a token was last used and **from which address**; open the
@@ -457,30 +513,167 @@ necessarily a problem.
 
 ## Shared workspaces
 
-Every account has a **personal workspace**. To share data, create a
-**tenant** — a shared workspace — from the workspace switcher at the top of
-the sidebar (*Create tenant*), or turn your personal workspace into one with
-everything in it (*Settings → Data → Convert to tenant*). The switcher moves
-between your workspaces; *Settings → Profile → Default workspace* picks the
-one that opens after login.
+What you record lives in a workspace, and there are two kinds:
 
-If you work only in tenants, turn off *Show personal workspace* in the same
-section. Personal then leaves the switcher and *Settings → Data*, and you
-land in a tenant instead. You can only turn it off while your personal
-workspace is empty and you belong to a tenant. It shows again on its own if
-data lands in it (an API token used without `X-Tenant-ID` still writes
-there), if you set Personal as your default, or if you convert a tenant back
-into it. Hiding it changes only the web app: the API is unaffected.
+- your **personal workspace**: only you see it. An account has one at most,
+  or none;
+- a **tenant**, a shared workspace: people with a role each, service tokens,
+  an audit log. You can belong to any number of them.
 
-In the workspace settings (*Manage tenant* in the switcher), an admin invites
-people by username or email and gives each a role. Inviting by email needs
-email sending to be set up. Nobody joins without accepting:
+A new account chooses how to start at its first sign-in: a personal
+workspace, a tenant, or neither for now. Skipping leads to a page with the
+username to give to whoever invites you; an invitation by username appears
+there. Someone who signs up from an invitation link is not asked: they start
+in the tenant they were invited to.
+
+You can change your mind at any time. The workspace switcher at the top of the
+sidebar moves between your workspaces and creates new ones: *Create workspace*
+asks whether it is a tenant or your personal workspace (you have at most one of
+those). The same menu opens the
+settings of the one you are in: *Manage tenant*, or *Manage workspace* on your
+personal one. There, *Danger → Convert to tenant* turns your personal
+workspace into a tenant with everything in it. *Settings → Profile → Default
+workspace* picks the one that opens after login.
+
+### The personal workspace is optional
+
+| What happens | Your personal workspace |
+| --- | --- |
+| You convert it into a tenant | goes away; the new tenant becomes your default |
+| You remove it (*Manage workspace → Danger*) | goes away; only when it is empty |
+| You skip the choice at the first sign-in | is not there |
+| You sign up from an invitation link, or accept one before choosing | is not there; that tenant is your default |
+| You accept an invitation with an account you already use | stays as it is |
+| You convert a tenant back | comes back, with the tenant's data |
+| You leave your last tenant, or it is deleted | stays as it is |
+| You create it, in the switcher | is there, empty |
+
+While it holds data it is always there, so nothing you recorded can become
+unreachable.
+
+An account with no workspace at all is fine: it signs in, changes its settings,
+answers invitations, and can create a workspace when it wants to. If every
+tenant you belong to requires a two-factor you haven't turned on, a page says
+so and lets you set it up.
+
+Scripts that use your own API tokens without naming a tenant work in the
+personal workspace. Once it is gone they get a `409`
+([API](api.md#workspaces-in-the-api)).
+
+### People and roles
+
+In the workspace settings (*Manage tenant* in the switcher), an admin opens
+*Members*, chooses *Add member* and invites people by username or email, each
+with a role. Inviting by email needs email sending to be set up. Nobody joins
+without accepting:
 
 | Role | Can |
 | --- | --- |
-| `viewer` | see everything in the workspace |
+| `viewer` | see everything in the workspace, or [only some sites](#access-to-some-sites) |
 | `manager` | also add, change and delete records |
-| `admin` | also export and import, manage members and service tokens, read the audit log, rename, convert or delete the workspace |
+| `admin` | also export and import, manage members and service tokens, read the audit log, rename the workspace |
+| owner | an admin who can also delete the workspace, convert it to personal, and name or remove owners |
+
+Whoever creates a workspace is its owner. A workspace can have several, all
+equal, and always keeps at least one: the last owner names another before
+leaving or taking a lower role. Only an owner changes the role of another owner
+or removes one. To make somebody an owner, choose *Owner* as their role in the
+member list; an invitation can't.
+
+To delete a workspace, an owner types its name. It goes at once, for every
+member.
+
+#### Access that ends on a date
+
+A viewer's or a manager's access can end by itself: after 30 days, after 90, or
+on a date you pick. Choose it in the invitation, or later with *Access* in the
+member list. It ends at the end of that day, in the time zone of your browser.
+
+- Until then an admin can move the date or take it away. The member list shows
+  it, in amber from 14 days before.
+- The person reads the date in the invitation, in its email (there in UTC) and
+  at the top of every page of the workspace.
+- From that moment they are not a member any more. Their personal API tokens
+  stop working in the workspace too; its service tokens keep working. The audit
+  log records it within about an hour.
+- To let them back in, send a new invitation.
+- If the date of a pending invitation goes by, nobody can accept it: send a new
+  one.
+- An admin's access has no end date. Making somebody an admin or an owner takes
+  their date away, and it doesn't come back if you lower their role later.
+
+Members and invitations from before this was added have no end date.
+
+> **Going back to an earlier version.** An earlier version doesn't know about
+> end dates and would keep these people in for ever. So the database downgrade
+> removes from the workspace every viewer and manager whose access has an end
+> date, even one still to come, and deletes the invitations that carry one.
+> Invite them again afterwards.
+
+#### Access to some sites
+
+A viewer or a manager can be kept to some sites: a colleague who looks after one
+office, a supplier who needs one rack. Under *Can see*, choose *Only these
+sites* in the invitation, or later with *Access* in the member list.
+
+| They see | They don't see |
+| --- | --- |
+| the sites you chose, with their networks, hosts, appliances, cables, VIPs, reservations and public addresses | the other sites, and whatever is at no site |
+| Wi-Fis, clusters, labels and meshes used there, only the part that is there | the rest of them, and those used only elsewhere |
+| the names of those Wi-Fis; their passwords only with *Wi-Fi passwords too* | the Wi-Fi passwords otherwise, shown as hidden |
+| themselves in the member list | the other members, the invitations, the service tokens, the audit log, the backup and the documentation pages |
+
+- **A host at two sites** is shown to both, each with only the interfaces at
+  their own site. An interface with no network says nothing about where it is:
+  it is shown only when the whole host is at their sites.
+- **Something at the other end**: a VPN to another site, or a cable to something
+  they don't see, says that there is something, and not what. A port is never
+  shown as free when it isn't.
+- **Free addresses** count everything. An address held by something they can't
+  see shows as taken, without saying by whom.
+- **A [network scan](api.md#network-scans)** is compared with everything. A
+  device recorded where they can't see is said to be one, without its name:
+  never "not recorded".
+- **A name that is taken** is refused like for anybody else, so they can find
+  out that it exists somewhere.
+
+A **manager** kept to some sites changes what is only at those sites:
+
+- What is also at another site is read-only: a host with an interface
+  elsewhere, a Wi-Fi used in two offices. Of such a host they can still change
+  the interfaces at their own sites.
+- A new host has to be at one of their sites from the start: they choose its
+  network in the same form. A new Wi-Fi needs one of their networks, a new
+  cluster a host or a VIP of theirs.
+- The record of their own sites is theirs to edit, the public addresses
+  included. They can't create a site, nor delete one of theirs.
+- Labels and meshes are not theirs to create, edit or delete. They can use the
+  ones they see.
+- A change that would make something leave their sites is refused, and so is
+  deleting something that is used where they can't see.
+
+What else to know:
+
+- The choice counts from their next request, in the app and with their personal
+  tokens: a token never sees more than its owner.
+- **Descriptions and notes are shown as they are written.** If the note of a host
+  says "copy of the one at site-b", whoever sees that host reads it.
+- What somebody already read, copied or saved offline can't be taken back. Their
+  browser drops its offline copy of the workspace the next time it opens it
+  online.
+- When the last of their sites is deleted they see **nothing**, never
+  everything. The member list says *No site left* until you choose again.
+- With [encrypted Wi-Fi passwords](#encrypted-wi-fi-passwords), whoever gets the
+  passwords still needs the passphrase.
+- An admin sees every site. Making somebody an admin takes the limit away, and
+  it doesn't come back if you lower their role later: choose the sites again.
+
+[Service tokens](#service-tokens-kept-to-some-sites) have the same choice.
+
+> **Going back to an earlier version.** An earlier version doesn't know about
+> this and would show these people everything. So the database downgrade removes
+> from the workspace every member kept to some sites, and deletes the
+> invitations and the service tokens that are. Make them again afterwards.
 
 #### Requiring two-factor in a workspace
 
@@ -542,7 +735,7 @@ one. An invited address still has to pass `OIDC_ALLOWED_EMAILS` to sign in.
 The same page has the workspace's [service tokens](#api-tokens), its backup
 and restore, and an **audit log** of who changed what, kept for
 `AUDIT_RETENTION_DAYS` (90 days by default). A tenant can be converted back
-into its admin's personal workspace, if that one is empty.
+into the personal workspace of an owner, if that one is empty.
 
 ## Deleting your account
 
@@ -551,12 +744,14 @@ what stays:
 
 - your Personal workspace goes, with everything in it, and so do your API
   tokens and passkeys;
-- a shared workspace where nobody else is an admin goes too, for every member:
-  to keep it, make another member an admin first;
-- a shared workspace with another admin stays, with what you created in it.
+- a shared workspace where you are the last owner goes too, for every member,
+  even if it has other admins. For each of these you choose: hand it over to
+  another member, who becomes an owner at once (and stays one if you don't go
+  on), or delete it with your account;
+- a shared workspace with another owner stays, with what you created in it.
 
-Export what you want to keep first (*Settings → Data*, or the button next to
-each workspace that goes). Without [a wait](#the-wait-before-the-deletion) there
+Export what you want to keep first (*Manage workspace → Backup*, or the button
+next to each workspace that goes). Without [a wait](#the-wait-before-the-deletion) there
 is no undo.
 
 Then it asks for a confirmation at a time, only the ones your account has:
@@ -594,7 +789,8 @@ known day, such as a handover. The wait starts on that day. The dates are fixed
 when you confirm: changing the setting later moves nobody's.
 
 - **Until the wait starts** everything works as before. You can't create a
-  shared workspace meanwhile, since it would go with the account.
+  shared workspace meanwhile, nor convert one back into your personal one,
+  since it would go with the account.
 - **Then the account is suspended.** Signing in shows only the day it goes and
   how to cancel. Its API tokens answer `403` (`account_suspended`).
 - **You can cancel until the last day**, with nothing to confirm. Everything is as
@@ -604,14 +800,18 @@ when you confirm: changing the setting later moves nobody's.
 
 Your username and email address stay taken until then.
 
-A shared workspace goes when the accounts of **all** its admins are going, with
+While you wait and still use IPMaze, the notice at the top names the workspaces
+that go, and you can still make another member an owner. Once your account is
+suspended you have to cancel the deletion first.
+
+A shared workspace goes when the accounts of **all** its owners are going, with
 the last of them. Its members get an email, when
 [email is set up](configuration.md#email-smtp) and their address is confirmed,
 and each of them can export it: with the workspace open, *Export* in the notice
 at the top of the page, or *Manage tenant → Backup* in the switcher. Once its
-last admin is suspended the workspace is read-only, for its tokens too (`403`,
-`workspace_closing`). It stays if one of the admins cancels, or if somebody
-becomes an admin meanwhile.
+last owner is suspended the workspace is read-only, for its tokens too (`403`,
+`workspace_closing`). It stays if one of the owners cancels, or if somebody
+becomes an owner meanwhile.
 
 A database [restored from a copy](installation.md#backup-and-restore) brings back
 the dates it had: an account that was waiting then, and whose day has passed, is
@@ -625,7 +825,7 @@ whoever runs the server — or reads its database, a dump or a backup — can't
 read them. It is meant for an instance you don't run yourself: you don't
 have to trust its operator with your Wi-Fi passwords.
 
-Switch it on from *Settings → Data → Wi-Fi passwords* (your personal
+Switch it on from *Manage workspace → Wi-Fi passwords* (your personal
 workspace) or *Manage tenant → Wi-Fi passwords* (a shared one, admins only).
 You choose a **passphrase**, separate from your account password: the
 browser derives a key from it (Argon2id), encrypts every Wi-Fi password of

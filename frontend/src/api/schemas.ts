@@ -15,7 +15,7 @@ export const TenantSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   // Members must use two-factor (#414).
   require_mfa: z.boolean().optional().default(false),
-  // Every admin's account is about to be deleted, and it goes with them
+  // Every owner's account is about to be deleted, and it goes with them
   // (#681): read-only from the first day, gone on the second.
   read_only_from: z.string().nullable().optional().default(null),
   delete_after: z.string().nullable().optional().default(null),
@@ -24,13 +24,36 @@ export const TenantSchema = z.object({
   updated_at: z.string(),
 });
 
+// The sites an access is kept to (#742): a viewer's, a manager's or a service
+// token's. Where there is no limit the whole is null; an empty list is an access
+// whose sites were all deleted: it sees nothing.
+export const SiteLimitSchema = z.object({
+  site_ids: z.array(z.string().uuid()),
+  wifi_passwords: z.boolean(),
+});
+export type SiteLimit = z.infer<typeof SiteLimitSchema>;
+
+// GET /api/site-access: the caller's own, `site_ids` null = sees everything;
+// `read_only_ids` = records of any kind they see and can't change, because a
+// part of them is at a site they don't.
+export const SiteAccessSchema = z.object({
+  site_ids: z.array(z.string().uuid()).nullable(),
+  read_only_ids: z.array(z.string().uuid()),
+});
+
 // A tenant the caller belongs to, annotated with the caller's role.
 // Returned by GET /api/tenants (feeds the switcher).
 export const TenantWithRoleSchema = TenantSchema.extend({
   role: z.enum(TENANT_ROLES),
+  // An admin who can also delete it, and name other owners (#738).
+  is_owner: z.boolean().optional().default(false),
   // The workspace requires two-factor and the caller hasn't turned it on
   // (#414): listed, but closed to them — never the active scope.
   mfa_blocked: z.boolean().optional().default(false),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 // A member row for the tenant members UI (role + identity).
@@ -40,8 +63,13 @@ export const TenantMemberSchema = z.object({
   full_name: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
   role: z.enum(TENANT_ROLES),
+  is_owner: z.boolean().optional().default(false),
   avatar_base64: z.string().nullable().optional(),
   gravatar_url: z.string().nullable().optional(),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 export const TenantCreateSchema = z.object({
@@ -55,6 +83,10 @@ export const TenantUpdateSchema = TenantCreateSchema.partial();
 export const InvitationCreateSchema = z.object({
   identifier: z.string().min(1, { error: () => i18n.t("validation:identifierRequired") }),
   role: z.enum(TENANT_ROLES),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 // A pending invitation as the workspace's admin sees it.
@@ -64,7 +96,12 @@ export const TenantInvitationSchema = z.object({
   role: z.enum(TENANT_ROLES),
   invited_by: z.string().nullable(),
   created_at: z.string(),
+  // Until when it can be accepted.
   expires_at: z.string(),
+  // When the access it gives ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 // An invitation as the invitee sees it (GET /api/invitations).
@@ -75,6 +112,10 @@ export const MyInvitationSchema = z.object({
   invited_by: z.string().nullable(),
   role: z.enum(TENANT_ROLES),
   expires_at: z.string(),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
+  // The only sites they will see (#742), null = everything.
+  site_names: z.array(z.string()).nullish(),
 });
 
 // POST /api/invitations/link/lookup — what the /invite page shows.
@@ -86,6 +127,10 @@ export const InvitationLinkSchema = z.object({
   expires_at: z.string(),
   can_register: z.boolean(),
   bound: z.boolean(),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
+  // The only sites they will see (#742), null = everything.
+  site_names: z.array(z.string()).nullish(),
 });
 
 // What a token is limited to (#688), as the API stores it: an area left out is
@@ -184,19 +229,33 @@ export const TenantTokenSchema = z.object({
   created_at: z.string(),
   last_used_at: z.string().nullable(),
   last_used_from: z.string().nullish(),
+  expires_at: z.string().nullish(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 export const TenantTokenCreatedSchema = TenantTokenSchema.extend({ token: z.string() });
 
 export const TenantTokenCreateSchema = z.object({
   name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   role: z.enum(TOKEN_ROLES),
-  limits: TokenLimitsSchema.optional(),
+  limits: TokenLimitsSchema.nullish(),
+  expires_at: z.string().nullish(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 // A user's personal `ipmz_` API token (#319). Only its hash is stored: the
 // token itself is in the create response, once. Mirrors API_TOKEN_SCOPES.
 export const API_TOKEN_SCOPES = ["read", "read-write"] as const;
 export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
+
+// The workspaces a personal token is kept to (#741); null = every one, those
+// joined later too. With nothing left in it the token works nowhere.
+export const TokenWorkspacesSchema = z.object({
+  personal: z.boolean(),
+  tenant_ids: z.array(z.string().uuid()),
+});
+export type TokenWorkspaces = z.infer<typeof TokenWorkspacesSchema>;
 
 export const ApiTokenSchema = z.object({
   id: z.string().uuid(),
@@ -207,13 +266,17 @@ export const ApiTokenSchema = z.object({
   created_at: z.string(),
   last_used_at: z.string().nullable(),
   last_used_from: z.string().nullish(),
+  expires_at: z.string().nullish(),
+  workspaces: TokenWorkspacesSchema.nullish(),
 });
 export const ApiTokenCreatedSchema = ApiTokenSchema.extend({ token: z.string() });
 
 export const ApiTokenCreateSchema = z.object({
   name: z.string().trim().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   scope: z.enum(API_TOKEN_SCOPES),
-  limits: TokenLimitsSchema.optional(),
+  limits: TokenLimitsSchema.nullish(),
+  expires_at: z.string().nullish(),
+  workspaces: TokenWorkspacesSchema.nullish(),
 });
 
 export type ApiToken = z.infer<typeof ApiTokenSchema>;
@@ -365,12 +428,14 @@ export const UserSchema = z.object({
   email: z.string().nullable().optional(),
   avatar_base64: z.string().nullable().optional(),
   gravatar_url: z.string().nullable().optional(),
-  // Default workspace shown on login: null = Personal, else a tenant id.
+  // Default workspace shown on login: a tenant id, or null = Personal (without
+  // one, the first tenant).
   default_tenant_id: z.string().uuid().nullable().optional(),
-  // #294: Personal hidden from the UI. The EFFECTIVE value — the backend
-  // already says false while Personal holds a row or has no default tenant.
-  // `catch` keeps an older backend (no field) parsing.
-  hide_personal_workspace: z.boolean().catch(false),
+  // Whether the account has a personal workspace (#735), and whether it still
+  // has to say how it starts. `catch` keeps an older backend (no field)
+  // parsing: there, everybody has one.
+  personal_workspace: z.boolean().catch(true),
+  needs_workspace_choice: z.boolean().catch(false),
   // The account's UI language (#330); null = the browser's.
   language: z.string().nullable().catch(null),
   personal_workspace_empty: z.boolean().catch(true),
@@ -473,6 +538,8 @@ export const WifiSchema = z.object({
   tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
+  // What this access isn't shown (#742): null above, and not "none".
+  _withheld: z.array(z.string()).optional(),
 });
 
 const WifiFieldsSchema = z.object({
@@ -1153,10 +1220,11 @@ const ipOrFqdnRegex =
 
 export const SiteVpnSchema = z.object({
   id: z.string().uuid(),
-  site_a_id: z.string().uuid(),
-  site_b_id: z.string().uuid(),
-  ip_a: z.string(),
-  ip_b: z.string(),
+  // An end at a site this access doesn't see is null, address included (#742).
+  site_a_id: z.string().uuid().nullable(),
+  site_b_id: z.string().uuid().nullable(),
+  ip_a: z.string().nullable(),
+  ip_b: z.string().nullable(),
   user_id: z.string().uuid().nullable(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -1300,6 +1368,10 @@ export const AppliancePortSchema = z.object({
   // there, the overview puts it on its uplink.
   poe_needed: PoeNeedSchema.nullable().optional(),
   role: z.enum(PORT_ROLES).default("access"),
+  // The VLANs it carries (#632), null = not recorded: an id, and text of ids
+  // and ranges ("20,30,60-65", lib/vlans.ts). Optional for an offline copy.
+  untagged_vlan: z.number().int().nullable().optional(),
+  tagged_vlans: z.string().nullable().optional(),
   // Link-aggregation membership — null = not in a bond.
   bond_id: z.string().uuid().nullable().optional(),
   // A virtual appliance's port is one of its virtual NICs: its MAC and the
@@ -1488,6 +1560,8 @@ export type Uplink = z.infer<typeof UplinkSchema>;
 // A superset of AppliancePort, so a row goes straight to the port modals.
 export const OverviewPortSchema = AppliancePortSchema.extend({
   peer: PortPeerSchema.nullable(),
+  // What is there and this access doesn't see (#742): ask `hides`.
+  _withheld: z.array(z.string()).optional(),
   // This port powering the far device; the far port powering this appliance
   // through a port that takes PoE (#583). Null = no PoE device there.
   poe_out: PoeStateSchema.nullable().optional(),
@@ -1557,6 +1631,7 @@ export const ApplianceOverviewSchema = z.object({
   integrated_ap: z.boolean().default(false),
   parent_host_ids: z.array(z.string().uuid()).default([]),
   parent_host_id: z.string().uuid().nullable().default(null),
+  _withheld: z.array(z.string()).optional(),
   parents: z.array(z.object({ id: z.string().uuid(), hostname: z.string() })).default([]),
   cluster: z.object({ id: z.string().uuid(), name: z.string() }).nullable().default(null),
   pair: z.array(z.object({ id: z.string().uuid(), name: z.string() })).default([]),
@@ -1619,9 +1694,10 @@ export const ApplianceOverviewSchema = z.object({
 });
 export type ApplianceOverview = z.infer<typeof ApplianceOverviewSchema>;
 
+// An end at a site this access doesn't see is null (#742), here and below.
 export const ApplianceLinkSchema = z.object({
   id: z.string().uuid(),
-  port_id: z.string().uuid(),
+  port_id: z.string().uuid().nullable(),
   peer_port_id: z.string().uuid().nullable().optional(),
   peer_interface_id: z.string().uuid().nullable().optional(),
 });
@@ -1629,8 +1705,8 @@ export const ApplianceLinkSchema = z.object({
 // Host-to-host physical link: a cable directly between two host interfaces.
 export const HostLinkSchema = z.object({
   id: z.string().uuid(),
-  interface_a_id: z.string().uuid(),
-  interface_b_id: z.string().uuid(),
+  interface_a_id: z.string().uuid().nullable(),
+  interface_b_id: z.string().uuid().nullable(),
   user_id: z.string().uuid().nullable().optional(),
   tenant_id: tenantIdField,
   created_by_token_id: z.string().uuid().nullable().optional(),
@@ -1948,6 +2024,7 @@ export const HostOverviewInterfaceSchema = z.object({
   represents_bond_id: z.string().uuid().nullable(),
   bridged_to_interface_id: z.string().uuid().nullable(),
   cabled_to: CabledToSchema.nullable(),
+  _withheld: z.array(z.string()).optional(),
   wifi: InterfaceWifiSchema.nullable(),
   bridges: z.array(HostOverviewBridgeSchema),
   // The Internet line it is on.
@@ -2005,6 +2082,7 @@ export const HostOverviewSchema = z.object({
   parent_host_ids: z.array(z.string().uuid()),
   // Physical only: VMs whose eligible set contains this host, by hostname.
   guest_ids: z.array(z.string().uuid()),
+  _withheld: z.array(z.string()).optional(),
   interfaces: z.array(HostOverviewInterfaceSchema),
   bonds: z.array(HostOverviewBondSchema),
   // The addresses listed with its own lines and the ones its interfaces have (#610).
@@ -2051,9 +2129,10 @@ const SiteOverviewAppliancesSchema = z.object({
 export const SiteOverviewVpnSchema = z.object({
   id: z.string().uuid(),
   name: z.string().nullable(),
-  peer_site_id: z.string().uuid(),
+  // Null: at a site this access doesn't see (#742).
+  peer_site_id: z.string().uuid().nullable(),
   local_ip: z.string(),
-  peer_ip: z.string(),
+  peer_ip: z.string().nullable(),
 });
 export type SiteOverviewVpn = z.infer<typeof SiteOverviewVpnSchema>;
 
@@ -2248,6 +2327,8 @@ export const ScanFindingSchema = z.object({
       addressing: z.enum(["static", "reserved"]).nullable(),
     })
     .nullable(),
+  // What it names at a site this access doesn't see (#742).
+  _withheld: z.array(z.string()).optional(),
 });
 export type ScanFinding = z.infer<typeof ScanFindingSchema>;
 
@@ -2315,3 +2396,17 @@ export const AuditEventSchema = z.object({
 });
 
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
+
+// How many of each collection the workspace holds (#751).
+export const CountsSchema = z.object({
+  sites: z.number().int(),
+  networks: z.number().int(), // without the ranges of the mesh VPNs
+  hosts: z.number().int(),
+  appliances: z.number().int(),
+  vips: z.number().int(),
+  clusters: z.number().int(),
+  wifis: z.number().int(),
+  labels: z.number().int(),
+});
+
+export type Counts = z.infer<typeof CountsSchema>;

@@ -2,6 +2,7 @@ import type { ApplianceOverview, NetworkAppliance, OverviewPort, PortPeer } from
 import { poeName, suppliesPoe, takesPoe } from "@/lib/poe";
 import i18n from "@/i18n";
 import { cabledPortName, isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
+import { hides } from "@/lib/hidden";
 
 /** A port with no media recorded is drawn as copper: it is what most are. */
 export const isCopper = (p: Pick<OverviewPort, "media">) => p.media == null || p.media === "RJ45";
@@ -58,12 +59,15 @@ export function portSpec(a: Pick<ApplianceOverview, "kind" | "poe_needed">, p: O
 
 /** A WAN port whose Internet line is recorded (#361) and no cable: it is in
  *  use — on its line — even with nothing recorded at the far end (#522). */
-export const onLine = (p: Pick<OverviewPort, "peer" | "uplink">) => !p.peer && !!p.uplink;
+export const onLine = (p: Pick<OverviewPort, "peer" | "uplink" | "_withheld">) => !p.peer && !peerHidden(p) && !!p.uplink;
+
+/** Cabled to something at a site this access doesn't see (#742). */
+export const peerHidden = (p: Pick<OverviewPort, "_withheld">) => hides(p, "peer");
 
 /** In use = cabled, or on its Internet line; `portsInUse` counts an access
  *  point's uplink over the air (#580) too. The ONE rule the cards, the
  *  detail page and the cabling drawing count with. */
-export const portInUse = (p: Pick<OverviewPort, "peer" | "uplink">) => !!p.peer || !!p.uplink;
+export const portInUse = (p: Pick<OverviewPort, "peer" | "uplink" | "_withheld">) => !!p.peer || peerHidden(p) || !!p.uplink;
 
 export const portsInUse = (a: Pick<ApplianceOverview, "kind" | "ports" | "wireless_path">) =>
   a.ports.filter((p) => portInUse(p) || isAirPort(a, p)).length;

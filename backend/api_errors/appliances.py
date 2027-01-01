@@ -50,6 +50,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/_cloud.py (#717) -----------------------------------------
     "cloud_site_required": (422, "{site} is not a cloud site: cloud components, virtual networks and ways out are only at one"),
     "appliance_kind_cloud": (409, "{name} can't change between a cloud component and a device: add a new one"),
+    "appliance_cloud_duplicate": (409, "A cloud component can't be duplicated: add a new one"),
     "appliance_cloud_port": (409, "{name} is a cloud component: it has no ports, cables or bonds"),
     "cloud_subnet_outside": (422, "{subnet} is not inside the ranges of {name}"),
     "cloud_network_not_found": (404, "Virtual network not found"),
@@ -68,9 +69,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         409, "{name} holds the VIP {vip} and would have no address on its network: take it off the VIP first",
     ),
     # ---- virtual appliances (#584) ----------------------------------------
-    "appliance_virtual": (409, "{name} is virtual: it has no front panel and no PoE"),
+    "appliance_virtual": (409, "{name} is virtual: it has no front panel, no PoE and no VLANs on its ports"),
     "appliance_cabled": (409, "{name} has a port with a cable or in a bond: disconnect it before making it virtual"),
-    "port_virtual": (409, "A virtual appliance's port has no cable, bond, speed, media or PoE"),
+    "port_virtual": (409, "A virtual appliance's port has no cable, bond, speed, media, PoE or VLANs"),
     "port_number_required": (422, "Give the port its place on the front panel (number)"),
     "port_not_connected": (404, "This port is not connected"),
 }

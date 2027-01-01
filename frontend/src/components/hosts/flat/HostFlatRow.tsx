@@ -7,6 +7,7 @@ import { Check, ChevronDown, Copy, Network as NetworkIcon, Pencil } from "lucide
 
 import type { HostOverview } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { useReadOnlyReason } from "@/components/common/ReadOnlyTooltip";
 import { HostInlinePanel } from "../HostInlinePanel";
 import { HostAddresses, HostMacs } from "../parts/HostAddresses";
 import { ClusterRefChip, KindIcon, LabelChips, RunsOn, SyncGlyph, type HostsById } from "../parts/HostBits";
@@ -74,6 +75,7 @@ function RowActions({
   tabbable,
 }: Pick<HostFlatRowProps, "row" | "canWrite" | "onEdit" | "editPending"> & { tabbable: boolean }) {
   const { t } = useTranslation(["hosts", "common"]);
+  const readOnly = useReadOnlyReason();
   const tab = tabbable ? 0 : -1;
   const { copied, copy } = useCopyOnClick(row.hostname);
   const net = row.interfaces.find((i) => i.network)?.network;
@@ -103,7 +105,7 @@ function RowActions({
         disabled={!canWrite}
         aria-busy={editPending || undefined}
         onClick={() => onEdit(row)}
-        title={canWrite ? (editPending ? t("flat.row.opening") : t("common:actions.edit")) : t("flat.row.readOnly")}
+        title={canWrite ? (editPending ? t("flat.row.opening") : t("common:actions.edit")) : readOnly}
         aria-label={t("treeView.edit", { name: row.hostname })}
       >
         {editPending ? <Spinner size="sm" color="current" /> : <Pencil size={14} aria-hidden />}

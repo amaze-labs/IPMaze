@@ -1,30 +1,22 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Pencil, Plus, ShieldMinus, Trash2, X, Key } from "lucide-react";
+import { Key, Plus, Trash2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import {
-  ApiToken,
-  ApiTokenCreated,
-  TokenLimits,
-} from "@/api/schemas";
+import { ApiToken, ApiTokenCreated } from "@/api/schemas";
 import {
   createApiToken,
-  limitApiToken,
   listApiTokenAddresses,
   listApiTokens,
-  makeApiTokenReadOnly,
-  renameApiToken,
   revokeApiToken,
+  updateApiToken,
 } from "@/api/endpoints/users";
-import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { LimitButton, TokenReach } from "@/components/tokens/LimitButton";
-import { TokenUsage } from "@/components/tokens/TokenUsage";
-import { TokenWindow } from "@/components/tokens/TokenWindow";
+import { ServiceTokenLinks } from "@/components/tokens/ServiceTokenLinks";
+import { TokenRow } from "@/components/tokens/TokenRow";
+import { TokenWindow, type TokenValues } from "@/components/tokens/TokenWindow";
 import { Button } from "@/components/ui/Button";
-import { TextInput } from "@/components/ui/fields";
 import { ModalSection } from "@/components/ui/Modal";
 
 const KEY = ["api-tokens"];
@@ -32,10 +24,11 @@ const KEY = ["api-tokens"];
 const errText = (err: unknown, fallback: string) =>
   err instanceof Error ? err.message : fallback;
 
-/** Settings → API tokens (#319): the caller's personal `ipmz_`
- *  tokens. Only a hash is stored, so a token is shown once — in the
- *  callout right after it is created — and the list says it by its hint. */
-export function ApiTokensSection() {
+/** Settings → Personal tokens (#319): the caller's own `ipmz_` tokens. Only a
+ *  hash is stored, so a token is shown once — in the callout right after it is
+ *  created — and the list says it by its hint. `onLeave`: a link leaves the
+ *  settings it is in. */
+export function ApiTokensSection({ onLeave }: { onLeave: () => void }) {
   const { t } = useTranslation(["settings", "common", "tokenLimits"]);
   const queryClient = useQueryClient();
   const tokensQuery = useQuery({ queryKey: KEY, queryFn: listApiTokens });
@@ -43,11 +36,9 @@ export function ApiTokensSection() {
 
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<ApiTokenCreated | null>(null);
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<ApiToken | null>(null);
-  const [confirmReadOnly, setConfirmReadOnly] = useState<ApiToken | null>(null);
 
-  // The window makes a token, or changes what one can do (#688).
+  // The window makes a token, or changes one (#688).
   const [editing, setEditing] = useState<{ token?: ApiToken } | null>(null);
   const [windowError, setWindowError] = useState<string | null>(null);
   const openWindow = (token?: ApiToken) => {
@@ -59,10 +50,14 @@ export function ApiTokensSection() {
 
   const saveMutation = useMutation({
     meta: { errorToast: false }, // shown in the window
-    mutationFn: async ({ name, readOnly, limits }: { name: string; readOnly: boolean; limits: TokenLimits | null }) => {
+    mutationFn: async ({ values, changed }: { values: TokenValues; changed: Partial<TokenValues> }) => {
       const token = editing?.token;
-      if (token) return void (await limitApiToken(token.id, limits));
-      setCreated(await createApiToken({ name, scope: readOnly ? "read" : "read-write", ...(limits && { limits }) }));
+      if (token) {
+        const { readOnly, ...rest } = changed;
+        return void (await updateApiToken(token.id, { ...rest, ...(readOnly && { scope: "read" as const }) }));
+      }
+      const { readOnly, ...rest } = values;
+      setCreated(await createApiToken({ ...rest, scope: readOnly ? "read" : "read-write" }));
     },
     onSuccess: () => {
       setError(null);
@@ -71,17 +66,6 @@ export function ApiTokensSection() {
     },
     onError: (err) =>
       setWindowError(errText(err, t(editing?.token ? "tokenLimits:saveFailed" : "tokenLimits:createFailed"))),
-  });
-
-  const renameMutation = useMutation({
-    meta: { errorToast: false }, // shown in the section (#287)
-    mutationFn: (v: { id: string; name: string }) => renameApiToken(v.id, v.name),
-    onSuccess: () => {
-      setError(null);
-      setRenaming(null);
-      void invalidate();
-    },
-    onError: (err) => setError(errText(err, t("apiTokens.renameFailed"))),
   });
 
   const revokeMutation = useMutation({
@@ -99,29 +83,6 @@ export function ApiTokensSection() {
     },
   });
 
-  // Lowering a read-write token in place (#386): the same token keeps
-  // reading and can no longer write. Never the other way — that is a new
-  // token, so the action exists only on a read-write row.
-  const readOnlyMutation = useMutation({
-    meta: { errorToast: false }, // shown in the section (#287)
-    mutationFn: makeApiTokenReadOnly,
-    onSuccess: () => {
-      setError(null);
-      setConfirmReadOnly(null);
-      void invalidate();
-    },
-    onError: (err) => {
-      setConfirmReadOnly(null);
-      setError(errText(err, t("apiTokens.readOnlyFailed")));
-    },
-  });
-
-  const submitRename = () => {
-    const name = renaming?.name.trim();
-    if (renaming && name) renameMutation.mutate({ id: renaming.id, name });
-  };
-
-
   return (
     <ModalSection
       icon={Key}
@@ -136,9 +97,7 @@ export function ApiTokensSection() {
         <Trans
           t={t}
           i18nKey="apiTokens.intro"
-          components={{
-            code: <code className="font-mono text-default-400" />,
-          }}
+          components={{ b: <span className="font-medium text-foreground" /> }}
         />
       </p>
 
@@ -183,107 +142,26 @@ export function ApiTokensSection() {
         <p className="text-[11px] text-danger">{t("apiTokens.loadFailed")}</p>
       ) : (
         tokens.length > 0 && (
-          <ul className="divide-y divide-foreground/[0.06] rounded-2xl border border-foreground/[0.06]">
+          <ul className="divide-y divide-foreground/[0.06] rounded-[14px] border border-foreground/[0.06]">
             {tokens.map((tok) => (
-              <li key={tok.id} className="px-3.5 py-3">
-                <div className="flex items-start gap-3">
-                  <div className="min-w-0 flex-1">
-                    {renaming?.id === tok.id ? (
-                      <form
-                        className="flex items-center gap-1.5"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          submitRename();
-                        }}>
-                        <TextInput
-                          aria-label={t("apiTokens.newName", { name: tok.name })}
-                          size="sm"
-                          className="flex-1"
-                          value={renaming.name}
-                          onValueChange={(name) => setRenaming({ id: tok.id, name })}
-                          autoFocus
-                        />
-                        <Button
-                          type="submit"
-                          isIconOnly
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t("apiTokens.saveName")}
-                          isLoading={renameMutation.isPending}
-                          isDisabled={!renaming.name.trim()}>
-                          <Check size={14} />
-                        </Button>
-                        <Button
-                          type="button"
-                          isIconOnly
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t("apiTokens.cancelRename")}
-                          onPress={() => setRenaming(null)}>
-                          <X size={14} />
-                        </Button>
-                      </form>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-medium">{tok.name}</p>
-                        <Chip uppercase tone={tok.scope === "read" ? "neutral" : "warning"}>
-                          {t(tok.scope === "read" ? "tokenLimits:access.read" : "tokenLimits:access.write")}
-                        </Chip>
-                        <span className="font-mono text-[11px] text-default-500">
-                          ipmz_…{tok.hint}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  {renaming?.id !== tok.id && (
-                    <div className="flex shrink-0 gap-0.5">
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="ghost"
-                        aria-label={t("apiTokens.rename", { name: tok.name })}
-                        onPress={() => setRenaming({ id: tok.id, name: tok.name })}>
-                        <Pencil size={14} />
-                      </Button>
-                      {/* Worded, not a bare glyph: a shield says nothing on its own,
-                          and a Tooltip trigger is already a role="button" — a button
-                          nested in it would be two tab stops. On a phone the words
-                          would squeeze the token's name: glyph only there, the
-                          aria-label still says it. */}
-                      {tok.scope === "read-write" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="min-w-0 gap-1.5 px-2 font-medium"
-                          aria-label={t("apiTokens.makeReadOnly", { name: tok.name })}
-                          onPress={() => setConfirmReadOnly(tok)}>
-                          <ShieldMinus size={14} className="shrink-0" />
-                          <span className="hidden sm:inline">{t("apiTokens.readOnlyConfirm")}</span>
-                        </Button>
-                      )}
-                      <LimitButton token={tok} onPress={() => openWindow(tok)} />
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="ghost"
-                        className="text-danger"
-                        aria-label={t("apiTokens.revoke", { name: tok.name })}
-                        onPress={() => setConfirmRevoke(tok)}>
-                        <Trash2 size={14} />
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                <TokenReach limits={tok.limits} readOnly={tok.scope === "read"} />
-                <TokenUsage
-                  token={tok}
-                  addresses={{ queryKey: [...KEY, tok.id, "addresses"], queryFn: () => listApiTokenAddresses(tok.id) }}
-                />
-              </li>
+              <TokenRow
+                key={tok.id}
+                className="px-3.5 py-3"
+                token={tok}
+                hint={`ipmz_…${tok.hint}`}
+                readOnly={tok.scope === "read"}
+                workspaces={tok.workspaces ?? null}
+                addresses={{ queryKey: [...KEY, tok.id, "addresses"], queryFn: () => listApiTokenAddresses(tok.id) }}
+                deleteLabel={t("apiTokens.revoke", { name: tok.name })}
+                onEdit={() => openWindow(tok)}
+                onDelete={() => setConfirmRevoke(tok)}
+              />
             ))}
           </ul>
         )
       )}
+
+      <ServiceTokenLinks where="list" className="text-xs leading-relaxed text-default-500" onLeave={onLeave} />
 
       {/* Keyed: every opening starts from its own token, or from none. */}
       <TokenWindow
@@ -293,7 +171,8 @@ export function ApiTokensSection() {
         token={editing?.token && { ...editing.token, readOnly: editing.token.scope === "read" }}
         isPending={saveMutation.isPending}
         error={windowError}
-        onSubmit={(value) => saveMutation.mutate(value)}
+        onLeave={onLeave}
+        onSubmit={(values, changed) => saveMutation.mutate({ values, changed })}
       />
 
       <ConfirmDialog
@@ -314,26 +193,6 @@ export function ApiTokensSection() {
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={revokeMutation.isPending}
-      />
-
-      <ConfirmDialog
-        isOpen={!!confirmReadOnly}
-        onClose={() => setConfirmReadOnly(null)}
-        onConfirm={() => confirmReadOnly && readOnlyMutation.mutate(confirmReadOnly.id)}
-        title={
-          <Trans
-            t={t}
-            i18nKey="apiTokens.readOnlyTitle"
-            values={{ name: confirmReadOnly?.name }}
-            components={{ mono: <span className="font-mono" /> }}
-          />
-        }
-        description={t("apiTokens.readOnlyBody")}
-        confirmLabel={t("apiTokens.readOnlyConfirm")}
-        cancelLabel={t("common:actions.cancel")}
-        variant="warning"
-        icon={<ShieldMinus size={18} strokeWidth={2} />}
-        isLoading={readOnlyMutation.isPending}
       />
     </ModalSection>
   );

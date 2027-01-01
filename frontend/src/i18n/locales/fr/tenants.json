@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -27,7 +28,7 @@
       "hint": "Les membres qui se connectent ici avec un mot de passe ne peuvent pas ouvrir cet espace tant qu'ils n'ont pas activé l'authentification à deux facteurs dans Paramètres → Sécurité, ou ne se connectent pas plutôt avec une passkey. Les comptes en authentification unique relèvent de leur fournisseur ; les tokens de service continuent de fonctionner."
     },
     "invite": {
-      "title": "Inviter",
+      "title": "Ajouter un membre",
       "send": "Envoyer l'invitation",
       "sent": "Invitation envoyée",
       "conflict": "Déjà membre de cet espace de travail.",
@@ -38,12 +39,20 @@
     },
     "identifier": "Nom d'utilisateur ou e-mail",
     "members": "Membres",
+    "filter": {
+      "search": "Nom, nom d'utilisateur, e-mail…",
+      "allRoles": "Tous les rôles",
+      "anyAccess": "Tous les accès",
+      "sites": "Certains sites",
+      "ends": "Avec date de fin",
+      "attention": "À vérifier"
+    },
     "you": "(toi)",
     "roleFor": "Rôle de {{username}}",
     "remove": "Retirer {{username}}",
     "leave": {
       "title": "Quitter cet espace de travail",
-      "lastAdmin": "Tu es le dernier admin — promeus quelqu'un d'autre d'abord.",
+      "lastOwner": "Tu es le seul owner : nommes-en un autre, ou supprime l'espace de travail.",
       "hint": "Tu perdras l'accès aux ressources de cet espace de travail.",
       "button": "Quitter l'espace",
       "confirmTitle": "Quitter {{name}} ?",
@@ -53,15 +62,94 @@
       "title": "Convertir en personnel",
       "hint": "Déplace toutes les données dans ton espace de travail personnel et dissout l'espace partagé. Ton espace personnel doit être vide.",
       "confirmTitle": "Convertir {{name}} en personnel ?",
-      "confirmDescription": "Toutes les données de cet espace partagé passent dans <b>ton espace de travail personnel</b>, puis l'espace partagé est dissous : <b>tous les autres membres sont retirés et tous les tokens de compte de service sont supprimés</b>. Ton espace de travail personnel doit d'abord être vide. C'est irréversible."
+      "confirmDescription": "Toutes les données de cet espace partagé passent dans <b>ton espace de travail personnel</b>, puis l'espace partagé est dissous : <b>tous les autres membres sont retirés et tous les tokens de compte de service sont supprimés</b>. Ton espace de travail personnel doit d'abord être vide. C'est irréversible.",
+      "tokens": "Les tokens personnels limités à cet espace partagé cessent d'y fonctionner, et ceux qui fonctionnent dans ton espace de travail personnel auront accès à ces données."
     },
     "delete": {
       "title": "Supprimer cet espace de travail",
       "hint": "Supprime définitivement l'espace et toutes ses ressources.",
       "button": "Supprimer l'espace",
       "confirmTitle": "Supprimer {{name}} ?",
-      "confirmDescription": "Cela supprime définitivement l'espace de travail et <b>chaque site, réseau, hôte et autre ressource</b> qu'il contient. C'est irréversible."
-    }
+      "confirmDescription": "Cela supprime définitivement l'espace de travail et <b>chaque site, réseau, hôte et autre ressource</b> qu'il contient. C'est irréversible.",
+      "othersLoseAccess_one": "{{count}} autre membre perd l'accès.",
+      "othersLoseAccess_other": "{{count}} autres membres perdent l'accès.",
+      "exportFirst": "Enregistre d'abord une copie",
+      "typeName": "Saisis le nom de l'espace de travail pour confirmer"
+    },
+    "owner": {
+      "confirmTitle": "Nommer {{name}} owner ?",
+      "confirmDescription": "Cette personne pourra supprimer cet espace de travail et te retirer.",
+      "confirm": "Nommer owner",
+      "new": "Nouvel owner",
+      "choose": "Choisis un membre",
+      "others": "Il a aussi d'autres owners : {{names}}."
+    },
+    "lastOwner": {
+      "description": "Tu es le seul owner de cet espace de travail, et il doit toujours en avoir un. Choisis qui devient le nouvel owner, ou supprime l'espace.",
+      "alone": "Tu en es le seul membre : personne d'autre ne peut devenir owner. Invite d'abord quelqu'un, ou supprime l'espace de travail.",
+      "unavailable": "Aucun autre owner ne peut reprendre cet espace de travail pour le moment. Choisis-en un nouveau, ou supprime l'espace.",
+      "unavailableAlone": "Aucun autre owner ne peut reprendre cet espace de travail pour le moment, et il n'y a pas d'autre membre à choisir. Invite d'abord quelqu'un, ou supprime l'espace.",
+      "canDelete": "Cette personne pourra supprimer cet espace de travail.",
+      "named": "{{name}} est maintenant owner, mais tu as toujours ton rôle ici. Réessaie la dernière étape.",
+      "nameAndLeave": "Nommer owner et quitter",
+      "nameAndChange": "Nommer owner et changer de rôle",
+      "roleTitle": "Changer ton rôle en {{role}} ?",
+      "changeRole": "Changer de rôle",
+      "orDelete": "Ou supprime-le pour tout le monde"
+    },
+    "membersLoadError": "Impossible de charger les membres."
+  },
+  "access": {
+    "ends": "Fin de l'accès",
+    "lastDay": "Dernier jour d'accès",
+    "leavesOn": "Le {{date}}, {{name}} quitte automatiquement {{workspace}}. Tu peux changer la date d'ici là.",
+    "theyLeaveOn": "Le {{date}}, cette personne quitte automatiquement {{workspace}}",
+    "until": "Accès jusqu'au {{date}}",
+    "endsToday": "L'accès se termine aujourd'hui",
+    "endsIn_one": "L'accès se termine dans {{count}} jour",
+    "endsIn_other": "L'accès se termine dans {{count}} jours",
+    "button": "Accès",
+    "for": "Accès de {{username}}",
+    "title": "Ce que {{name}} peut voir",
+    "context": "{{role}} de {{workspace}}",
+    "dropped": "L'accès de {{name}} n'a plus de fin.",
+    "yours": "Ton accès à {{workspace}} se termine le <b>{{date}}</b>.",
+    "droppedSites": "{{name}} voit maintenant tous les sites.",
+    "droppedBoth": "{{name}} voit maintenant tous les sites, et son accès n'a plus de fin.",
+    "seeing": "Dans {{workspace}}, tu ne vois que <b>{{sites}}</b>.",
+    "seeingNowhere": "Les sites que tu pouvais voir dans {{workspace}} n'existent plus. Demande à un admin l'accès à un autre.",
+    "nowhereTitle": "Tu n'as accès à aucun site ici pour le moment",
+    "nowhereHint": "Un owner ou un admin peut te le donner.",
+    "yoursEnds": "Ton accès se termine le <b>{{date}}</b>."
+  },
+  "sees": {
+    "label": "Peut voir",
+    "every": "Tout",
+    "everyHint": "Tous les sites, et ce qui n'a pas de site",
+    "only": "Seulement ces sites",
+    "noSites": "Cet espace de travail n'a pas encore de site.",
+    "wifiPasswords": "Les mots de passe Wi-Fi aussi",
+    "emptied": "Les sites auxquels cet accès était limité n'existent plus : il ne voit rien. Choisis-en d'autres, ou Tout.",
+    "summary": {
+      "sites_one": "{{sites}}, avec ses réseaux, hôtes, équipements et noms Wi-Fi",
+      "sites_other": "{{sites}}, avec leurs réseaux, hôtes, équipements et noms Wi-Fi",
+      "changes": "Peut modifier ce qui n'est que sur les sites choisis. Ce qui sert aussi sur un autre site est en lecture seule",
+      "wifiPasswords": "Mots de passe Wi-Fi",
+      "otherSites": "Les autres sites, et ce qui n'a pas de site",
+      "administration": "Membres, tokens, journal d'audit et sauvegarde",
+      "pages": "Pages de documentation",
+      "seen": "Voit : ",
+      "unseen": "Ne voit pas : "
+    },
+    "freeText": "Les descriptions et les notes s'affichent telles qu'elles sont écrites : elles peuvent nommer d'autres sites.",
+    "copies": "Ce qui a déjà été lu, copié ou enregistré hors ligne ne peut pas être repris.",
+    "everySite": "Tous les sites",
+    "nowhere": "Plus aucun site",
+    "onlyOne": "{{name}} seulement",
+    "some_one": "{{count}} site",
+    "some_other": "{{count}} sites",
+    "invited": "Tu ne verras que {{sites}}",
+    "invitedNowhere": "Les sites de cette invitation n'existent plus : tu ne verras rien."
   },
   "backup": {
     "title": "Sauvegarde et restauration",
@@ -76,18 +164,20 @@
     "noImport": "Aucun import en attente.",
     "confirmTitle": "Remplacer toutes les données de {{name}} ?",
     "confirmDescription": "Cela supprime définitivement <b>chaque site, réseau, hôte et autre ressource</b> de cet espace et le remplace par le contenu du fichier. C'est irréversible.",
-    "confirmLabel": "Remplacer les données"
+    "confirmLabel": "Remplacer les données",
+    "warnings": "Avertissements d'import"
   },
   "tokens": {
-    "title": "Comptes de service et tokens API",
-    "intro": "Des tokens de longue durée pour l'automatisation, les CLI et les agents. Chacun agit dans <b>cet espace uniquement</b>, comme un compte de service — pas comme un utilisateur, et ne lit et ne modifie que ce que tu choisis.",
+    "title": "Tokens de service",
+    "intro": "Pour l'automatisation, les services et les agents. Chacun appartient à <b>cet espace</b>, pas à une personne : il continue de fonctionner quand quelqu'un s'en va, et le journal d'audit l'affiche sous son propre nom.",
     "ready": "<b>{{name}}</b> est prêt. Copie-le maintenant — tu ne le reverras plus.",
     "copyKind": "token pour {{name}}",
     "empty": "Aucun token pour l'instant. Crées-en un ci-dessus pour que l'automatisation agisse dans cet espace.",
     "revoke": "Révoquer {{name}}",
     "revokeTitle": "Révoquer <mono>{{name}}</mono> ?",
     "revokeDescription": "Toute automatisation qui utilise ce token cessera immédiatement de fonctionner. Les ressources qu'il a déjà créées ne sont <b>pas</b> supprimées. C'est irréversible.",
-    "revokeConfirm": "Révoquer le token"
+    "revokeConfirm": "Révoquer le token",
+    "loadError": "Impossible de charger les tokens."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -166,5 +256,23 @@
     "submitTakeEmail": "Créer le compte et transférer l'e-mail",
     "decline": "Refuser",
     "accept": "Accepter"
+  },
+  "personal": {
+    "backupIntro": "Exporte un instantané JSON de chaque site, réseau, Wi-Fi, hôte, interface et étiquette de <b>ton espace de travail personnel</b> (les espaces partagés se sauvegardent depuis leurs propres paramètres). Importer <danger>remplace tout</danger> dans ton espace personnel — le fichier ne contient aucun vrai ID, tu peux donc le partager ou le déplacer entre comptes sans risque.",
+    "replaceTitle": "Remplacer toutes tes données ?",
+    "replaceBody": "Cela va <b>supprimer définitivement</b> chaque site, réseau, Wi-Fi, hôte, interface et étiquette que tu possèdes, et les remplacer par le contenu du fichier importé. Cette action est irréversible.",
+    "replaceConfirm": "Tout remplacer",
+    "convertTitle": "Convertir en espace partagé",
+    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'owner — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel disparaît. Les tokens limités à ton espace de travail personnel cessent de fonctionner.",
+    "convert": "Convertir en espace partagé…",
+    "delete": "Supprimer toutes les données",
+    "deleteHint": "Supprime définitivement chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster de <b>ton espace de travail personnel</b>. Ton espace et ton compte restent, et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
+    "deleted": "Toutes les données sont supprimées.",
+    "deleteTitle": "Supprimer toutes les données ?",
+    "deleteBody": "Cela supprime définitivement <b>chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster personnel</b> que tu possèdes. Ton espace et ton compte restent, et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
+    "deleteConfirm": "Tout supprimer",
+    "remove": "Supprimer l'espace personnel",
+    "removeHint": "Il est vide. Tu peux le recréer quand tu veux. Les tokens limités à ton espace de travail personnel cessent de fonctionner.",
+    "holdsData": "Ton espace de travail personnel contient des données. Vide-le d'abord."
   }
 }

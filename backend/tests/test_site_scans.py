@@ -1,0 +1,81 @@
+"""Scans and an access kept to some sites (#595, #742): a scan is compared with
+everything that is recorded, and what the access doesn't see is there without a
+name. The scanner's own token may be kept to its site."""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.test_site_members import _in, _limit
+from tests.test_site_tokens import MILAN, ROME, _call, _make, team  # noqa: F401
+
+MAC, PHONE = "00:00:5E:00:53:01", "00:00:5E:00:53:02"
+
+
+def _report(subnet: str, *answers) -> dict:
+    return {"subnet": subnet, "method": "arp", "interval_seconds": 3600, "excluded": [],
+            "answers": [{"ip": ip, "macs": [{"mac": mac}]} for ip, mac in answers]}
+
+
+@pytest.fixture
+def net(team):  # noqa: F811
+    """A host at Rome, whose MAC answers at Milan; both networks by subnet."""
+    t, alice, milan, rome = team
+    networks = {n["subnet"]: n["id"] for n in alice.get("/api/networks", headers=_in(t)).json()}
+    r = alice.post("/api/hosts", headers=_in(t), json={"hostname": "secret-nas", "kind": "physical"})
+    assert r.status_code == 201, r.text
+    r = alice.post("/api/interfaces", headers=_in(t), json={
+        "host_id": r.json()["id"], "name": "eth0", "network_id": networks[ROME], "ip": "10.1.0.9", "mac": MAC,
+    })
+    assert r.status_code == 201, r.text
+    return networks
+
+
+def test_the_scanners_token_may_be_kept_to_its_site(team, net, make_client):  # noqa: F811
+    t, alice, milan, rome = team
+    made = _make(alice, t, role="manager", sites=_limit(milan))
+    report = _report(MILAN, ("10.0.0.9", PHONE))
+    for _ in range(2):  # the second drops what the first left
+        r = _call(make_client, made, f"/api/sites/{milan}/agent/scan", "POST", json=report)
+        assert r.status_code == 204, r.text
+    r = _call(make_client, made, f"/api/sites/{rome}/agent/scan", "POST", json=_report(ROME, ("10.1.0.9", MAC)))
+    assert (r.status_code, r.json()["code"]) == (404, "site_not_found")
+    assert [s["subnet"] for s in alice.get("/api/scans", headers=_in(t)).json()] == [MILAN]
+
+
+def test_a_hidden_device_is_not_an_unknown_one(team, net, make_client):  # noqa: F811
+    t, alice, milan, rome = team
+    for site, subnet, ip in ((milan, MILAN, "10.0.0.9"), (rome, ROME, "10.1.0.9")):
+        r = alice.post(f"/api/sites/{site}/agent/scan", headers=_in(t), json=_report(subnet, (ip, MAC)))
+        assert r.status_code == 204, r.text
+    made = _make(alice, t, sites=_limit(milan))
+    r = _call(make_client, made, "/api/scans")
+    [scan] = r.json()
+    assert scan["subnet"] == MILAN and "secret-nas" not in r.text and "10.1.0.9" not in r.text
+    [whole] = [s for s in alice.get("/api/scans", headers=_in(t)).json() if s["subnet"] == MILAN]
+    [finding], [full] = scan["findings"], whole["findings"]
+    assert [d["name"] for d in full["devices"]] == ["secret-nas"]
+    assert (finding["kind"], finding["ip"], finding["devices"]) == (full["kind"], "10.0.0.9", [])
+    assert "devices" in finding["_withheld"]
+    assert _call(make_client, made, f"/api/networks/{net[MILAN]}/scan").json() == scan
+    assert _call(make_client, made, f"/api/networks/{net[ROME]}/scan").status_code == 404
+
+
+def test_ignoring_and_forgetting_only_there(team, net, make_client):  # noqa: F811
+    t, alice, milan, rome = team
+    for site, subnet, ip in ((milan, MILAN, "10.0.0.9"), (rome, ROME, "10.1.0.8")):
+        r = alice.post(f"/api/sites/{site}/agent/scan", headers=_in(t), json=_report(subnet, (ip, PHONE)))
+        assert r.status_code == 204, r.text
+    made = _make(alice, t, role="manager", sites=_limit(milan))
+
+    def call(path, method="POST", **kw):
+        return _call(make_client, made, path, method, **kw)
+
+    assert call(f"/api/networks/{net[ROME]}/scan-ignores", json={"mac": PHONE}).status_code == 404
+    assert call(f"/api/networks/{net[ROME]}/scan", "DELETE").status_code == 404
+    r = call(f"/api/networks/{net[MILAN]}/scan-ignores", json={"mac": PHONE})
+    assert r.status_code == 201, r.text
+    assert call(f"/api/networks/{net[MILAN]}/scan-ignores/{r.json()['id']}", "DELETE").status_code == 200
+    r = call(f"/api/networks/{net[MILAN]}/scan", "DELETE")
+    assert r.status_code == 200, r.text
+    assert [s["subnet"] for s in alice.get("/api/scans", headers=_in(t)).json()] == [ROME]

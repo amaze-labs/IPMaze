@@ -1,6 +1,7 @@
 """What a token can be limited to, and what it would then see (#688).
 The limits themselves are written with the token: `routers/users.py` and
 `routers/tenants.py`."""
+from dataclasses import replace
 from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, Depends, Request
@@ -9,8 +10,10 @@ from sqlmodel import Session, select
 
 import models
 import token_limits as limits_table
-from dependencies import RequestContext, get_context, get_session, require_browser_session, verify_jwt
-from models import StoredTokenLimits, TokenLimitsIn, Uplink, LimitArea
+from dependencies import (
+    RequestContext, get_context, get_session, require_admin, require_browser_session, verify_jwt,
+)
+from models import SiteLimit, StoredTokenLimits, TokenLimitsIn, Uplink, LimitArea
 from routers._public_addresses import uplink_reads
 from routers._scope import scope_list
 from routers.appliances import read_appliances
@@ -24,6 +27,8 @@ from routers.reservations import read_reservations
 from routers.sites import read_sites
 from routers.vips import read_vips
 from routers.wifis import read_wifis
+from site_access import SiteAccess
+from site_answers import limit_to_sites
 
 router = APIRouter()
 
@@ -93,6 +98,8 @@ def read_token_limits(user_data: dict = Depends(verify_jwt)):
 
 class TokenLimitPreviewIn(BaseModel):
     limits: Optional[TokenLimitsIn] = None
+    # What a workspace's token is kept to; null = every site.
+    sites: Optional[SiteLimit] = None
     area: LimitArea
 
 
@@ -139,6 +146,11 @@ def preview_token_limits(
     it, through the same code. It writes nothing."""
     require_browser_session(request, "token_limits_browser_only")
     request.state.audit_handled = True  # a POST only for its body
+    if body.sites is not None:
+        # Theirs to give, and an admin has none of their own to be replaced.
+        require_admin(ctx)
+        chosen = SiteAccess(frozenset(body.sites.site_ids), body.sites.wifi_passwords)
+        limit_to_sites(request, session, replace(ctx, sites=chosen))
     limits = body.limits.limits() if body.limits else None
     if body.area not in _RECORDS or limits is not None and body.area not in limits.areas:
         return TokenLimitPreview()

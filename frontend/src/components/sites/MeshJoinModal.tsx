@@ -24,6 +24,7 @@ import { locale } from "@/i18n";
 import { isTechnology, TECHNOLOGIES } from "@/lib/meshTechnologies";
 import { isMeshNetwork, networkLabel } from "@/lib/networks";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { chipClass } from "@/components/common/Chip";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { IpHint } from "@/components/networks/IpHint";
@@ -108,6 +109,7 @@ function freeFrom(ip: string, subnet: string | null | undefined, taken: Set<stri
 export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProps) {
   const { t } = useTranslation(["sites", "common", "appliances"]);
   const queryClient = useQueryClient();
+  const { canWriteAll } = useSiteAccess();
   const isEdit = !!mesh;
 
   const overlaysQ = useQuery({ queryKey: ["overlays"], queryFn: listOverlays, enabled: isOpen });
@@ -186,9 +188,9 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
   const choices = useMemo(
     () =>
       (overlaysQ.data ?? [])
-        .filter((o) => o.external_source == null && (!joined.has(o.id) || o.id === mesh?.overlay_id))
+        .filter((o) => o.external_source == null && (canWriteAll || !!o.network_id) && (!joined.has(o.id) || o.id === mesh?.overlay_id))
         .sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true })),
-    [overlaysQ.data, joined, mesh]
+    [overlaysQ.data, joined, mesh, canWriteAll]
   );
   // The picked mesh: the overlays list, else the one this dialog just
   // created, else (Edit, overlays not loaded yet) what the row already says.
@@ -476,8 +478,10 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
                         description={[o.provider, o.subnet].filter(Boolean).join(" · ")}
                       />
                     )),
-                    <SelectItem key={NEW} id={NEW} textValue={t("mesh.dialog.newMesh")} />,
-                  ]}
+                    // A mesh is the whole workspace's: not made by an access
+                    // kept to some sites (#742).
+                    canWriteAll && <SelectItem key={NEW} id={NEW} textValue={t("mesh.dialog.newMesh")} />,
+                  ].filter((item) => !!item)}
                 </SelectInput>
               )}
               {isNew && (

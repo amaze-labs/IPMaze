@@ -1,3 +1,4 @@
+import { endHidden } from "@/lib/hostConnections";
 import { useTranslation } from "react-i18next";
 
 import { SubnetPlace } from "@/components/common/SubnetPlace";
@@ -37,7 +38,7 @@ function BondRow({ bond, row, ctx }: { bond: HostOverviewBond; row: HostOverview
                   {t("detail.bonds.primary")}
                 </Chip>
               )}
-              {m.cabled_to && <CabledToCell iface={m} ctx={ctx} />}
+              {(m.cabled_to || endHidden(m)) && <CabledToCell iface={m} ctx={ctx} />}
             </span>
           ))
         )}

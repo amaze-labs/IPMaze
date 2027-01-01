@@ -14,6 +14,7 @@ from uuid import UUID
 from sqlalchemy import Row
 from sqlmodel import Session, select
 
+from db_types import ids_in
 from dependencies import RequestContext
 from models import (
     SCAN_PREFIXES,
@@ -42,6 +43,7 @@ from routers._public_addresses import Recorded as PublicRecord
 from routers._public_addresses import load_recorded, owner_kind, public_ips_by_network
 from routers._scope import scope_list
 from scan_compare import NOTICES, Answer, Device, Finding, Inventory, Party, Recorded, compare
+from site_access import everywhere
 
 # ----------------------------------------------------------- what is recorded
 
@@ -68,23 +70,28 @@ def load_inventories(
     are only those that are on it or have a MAC that `answered` there: a scope
     may have thousands, and hundreds of networks. Who has an address follows the
     priority of `read_network_addresses` (`routers/networks.py`): the first to
-    claim it."""
+    claim it.
+
+    Everything recorded counts, whoever asks (`everywhere`, #742): without what
+    an access kept to some sites doesn't see, a device recorded at another one
+    would be found as unknown. `site_answers.py` takes the hidden ones out of
+    the answer."""
     ids = [n.id for n in networks]
-    interfaces = session.exec(scope_list(
+    interfaces = session.exec(everywhere(scope_list(
         select(
             Interface.id, Interface.host_id, Interface.network_id, Interface.ip, Interface.mac,
             Interface.addressing, Host.hostname,
         ).join(Host, Host.id == Interface.host_id), Interface, ctx,
-    )).all()
-    appliances = session.exec(scope_list(
+    ))).all()
+    appliances = session.exec(everywhere(scope_list(
         select(
             NetworkAppliance.id, NetworkAppliance.name, NetworkAppliance.management_network_id,
             NetworkAppliance.management_ip, NetworkAppliance.management_mac, NetworkAppliance.virtual,
         ), NetworkAppliance, ctx,
-    )).all()
-    ports = {p.id: p for p in session.exec(
+    ))).all()
+    ports = {p.id: p for p in session.exec(everywhere(
         scope_list(select(AppliancePort.id, AppliancePort.appliance_id, AppliancePort.mac), AppliancePort, ctx)
-    ).all()}
+    )).all()}
 
     # A MAC is its device's, whatever network it is recorded on.
     parties: dict[UUID, Party] = {}
@@ -132,7 +139,9 @@ def load_inventories(
             record = ScanFix(kind="interface", id=i.id, addressing=i.addressing)
             inventory.add(here, i.ip, Recorded(i.mac), record)
     vips = {}
-    for v in session.exec(scope_list(select(Vip.id, Vip.hostname, Vip.network_id, Vip.ip), Vip, ctx)).all():
+    for v in session.exec(everywhere(
+        scope_list(select(Vip.id, Vip.hostname, Vip.network_id, Vip.ip), Vip, ctx)
+    )).all():
         vips[v.id] = Party("vip", v.id, v.hostname)
         if v.network_id in out and v.ip:
             out[v.network_id].owners.setdefault(ip_address(v.ip), vips[v.id])
@@ -145,7 +154,10 @@ def load_inventories(
         else:
             here.dhcp = True
     virtual = {a.id for a in appliances if a.virtual}
-    for x in session.exec(select(ApplianceAddress).where(ApplianceAddress.network_id.in_(ids))).all():
+    for x in session.exec(everywhere(
+        select(ApplianceAddress.appliance_id, ApplianceAddress.network_id, ApplianceAddress.ip, ApplianceAddress.port_id)
+        .where(ids_in(session, ApplianceAddress.network_id, ids))
+    )).all():
         mac = ports[x.port_id].mac if x.port_id else None
         # Only a virtual appliance's port takes a MAC.
         port = None
@@ -155,13 +167,16 @@ def load_inventories(
         inventory.add(
             device(inventory, x.appliance_id), x.ip, Recorded(mac, mac_unknowable=mac is None and port is None), port,
         )
-    for network_id, ip, member_id, name in session.exec(
+    for network_id, ip, member_id, name in session.exec(everywhere(
         select(Overlay.network_id, OverlayMember.overlay_ip, OverlayMember.id, OverlayMember.name)
         .join(Overlay, Overlay.id == OverlayMember.overlay_id)
-        .where(Overlay.network_id.in_(ids), OverlayMember.host_id.is_(None), OverlayMember.overlay_ip.is_not(None))
-    ).all():
+        .where(
+            ids_in(session, Overlay.network_id, ids), OverlayMember.host_id.is_(None),
+            OverlayMember.overlay_ip.is_not(None),
+        )
+    )).all():
         out[network_id].owners.setdefault(ip_address(ip), Party("member", member_id, name))
-    for r in session.exec(select(IpReservation).where(IpReservation.network_id.in_(ids))).all():
+    for r in session.exec(select(IpReservation).where(ids_in(session, IpReservation.network_id, ids))).all():
         out[r.network_id].owners.setdefault(ip_address(r.ip), Party("reservation", r.id, r.note))
 
     hosts = {i.id: i.host_id for i in interfaces}
@@ -209,7 +224,7 @@ def load_scans(session: Session, networks: Iterable[Network]) -> dict[UUID, tupl
     now, subnets = datetime.now(timezone.utc), {n.id: IPv4Network(n.subnet) for n in networks}
     scans = {
         scan.network_id: scan
-        for scan in session.exec(select(NetworkScan).where(NetworkScan.network_id.in_(subnets))).all()
+        for scan in session.exec(select(NetworkScan).where(ids_in(session, NetworkScan.network_id, subnets))).all()
         if now <= _after(scan, timedelta(days=30), 3)
     }
     answers: dict[UUID, list[Row]] = defaultdict(list)
@@ -217,7 +232,7 @@ def load_scans(session: Session, networks: Iterable[Network]) -> dict[UUID, tupl
         select(
             NetworkScanAnswer.network_id, NetworkScanAnswer.ip, NetworkScanAnswer.macs, NetworkScanAnswer.name,
             NetworkScanAnswer.port,
-        ).where(NetworkScanAnswer.network_id.in_(scans))
+        ).where(ids_in(session, NetworkScanAnswer.network_id, scans))
     ).all():
         answers[a.network_id].append(a)
     return {
@@ -339,7 +354,7 @@ def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -
     }
     ignored: dict[UUID, list[ScanIgnoreRead]] = defaultdict(list)
     for i in session.exec(
-        select(NetworkScanIgnore).where(NetworkScanIgnore.network_id.in_(scans))
+        select(NetworkScanIgnore).where(ids_in(session, NetworkScanIgnore.network_id, scans))
         .order_by(NetworkScanIgnore.created_at, NetworkScanIgnore.id)
     ).all():
         ignored[i.network_id].append(ScanIgnoreRead.model_validate(i, from_attributes=True))

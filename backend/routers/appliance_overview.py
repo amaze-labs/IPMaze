@@ -25,6 +25,7 @@ from api_errors import api_error
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from db_types import ids_in
 from dependencies import RequestContext, get_context, get_session
 from models import (
     AP_UPLINK_PORT_NUMBER,
@@ -154,6 +155,10 @@ class OverviewPort(BaseModel):
     poe_out: Optional[PoeState]
     poe_in: Optional[PoeState]
     role: str
+    # The VLANs it carries (#632), null = not recorded: an id, and text of
+    # ids and ranges ("20,30,60-65").
+    untagged_vlan: Optional[int]
+    tagged_vlans: Optional[str]
     # A virtual appliance's port (#584): its MAC and the bridges it is on.
     mac: Optional[str]
     bridges: list[PortBridge]
@@ -329,7 +334,7 @@ def read_appliances_overview(
         {
             i.id: i
             for i in session.exec(
-                scope_list(select(Interface), Interface, ctx).where(Interface.id.in_(iface_ids))
+                scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.id, iface_ids))
             ).all()
         }
         if iface_ids
@@ -337,7 +342,7 @@ def read_appliances_overview(
     )
     host_ids = {i.host_id for i in ifaces.values()}
     hosts = (
-        {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx).where(Host.id.in_(host_ids))).all()}
+        {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx).where(ids_in(session, Host.id, host_ids))).all()}
         if host_ids
         else {}
     )
@@ -349,7 +354,7 @@ def read_appliances_overview(
     bond_device: dict[UUID, Interface] = {}
     if host_bond_ids:
         for dev in session.exec(
-            scope_list(select(Interface), Interface, ctx).where(Interface.represents_bond_id.in_(host_bond_ids))
+            scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.represents_bond_id, host_bond_ids))
         ).all():
             bond_device[dev.represents_bond_id] = dev
 
@@ -360,7 +365,7 @@ def read_appliances_overview(
         scope_list(
             select(ApplianceWifi.appliance_id, Wifi)
             .join(Wifi, Wifi.id == ApplianceWifi.wifi_id)
-            .where(ApplianceWifi.appliance_id.in_(target_ids)),
+            .where(ids_in(session, ApplianceWifi.appliance_id, target_ids)),
             Wifi,
             ctx,
         )
@@ -374,11 +379,11 @@ def read_appliances_overview(
     clients_by_appliance: dict[UUID, list[WifiClient]] = {aid: [] for aid in target_ids}
     on_air = {w.id for refs in wifis_by_appliance.values() for w in refs}
     if on_air:
-        wireless = session.exec(scope_list(select(Interface), Interface, ctx).where(Interface.wifi_id.in_(on_air))).all()
+        wireless = session.exec(scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.wifi_id, on_air))).all()
         w_hosts = {
             h.id: h
             for h in session.exec(
-                scope_list(select(Host), Host, ctx).where(Host.id.in_({i.host_id for i in wireless}))
+                scope_list(select(Host), Host, ctx).where(ids_in(session, Host.id, {i.host_id for i in wireless}))
             ).all()
         } if wireless else {}
         aps_of = interface_ap_ids(session, [i.id for i in wireless])
@@ -474,6 +479,8 @@ def read_appliances_overview(
             poe_needed=needed,
             poe_in=poe_state(needed, bool(peer.port_poe), peer.port_poe_standard) if powered_here else None,
             role=p.role,
+            untagged_vlan=p.untagged_vlan,
+            tagged_vlans=p.tagged_vlans,
             mac=p.mac,
             bridges=bridges.get(p.id, []),
             bond_id=p.bond_id,
@@ -493,13 +500,13 @@ def read_appliances_overview(
     pairs = load_router_pairs(session, ctx)
     node_ids = {n for ids in parent_ids.values() for n in ids}
     nodes = (
-        {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx).where(Host.id.in_(node_ids))).all()}
+        {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx).where(ids_in(session, Host.id, node_ids))).all()}
         if node_ids
         else {}
     )
     cluster_ids = {h.cluster_id for h in nodes.values() if h.cluster_id is not None}
     clusters = (
-        {c.id: c for c in session.exec(scope_list(select(Cluster), Cluster, ctx).where(Cluster.id.in_(cluster_ids))).all()}
+        {c.id: c for c in session.exec(scope_list(select(Cluster), Cluster, ctx).where(ids_in(session, Cluster.id, cluster_ids))).all()}
         if cluster_ids
         else {}
     )

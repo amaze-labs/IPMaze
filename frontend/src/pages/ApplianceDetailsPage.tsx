@@ -5,7 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { Layers, LayoutGrid, MousePointerClick, Pencil, Printer, RefreshCw, Router, Trash2, Unplug, Wifi, Zap } from "lucide-react";
+import { CopyPlus, Layers, LayoutGrid, MousePointerClick, Pencil, Printer, RefreshCw, Router, Trash2, Unplug, Wifi, Zap } from "lucide-react";
 
 import {
   applianceOverviewKey,
@@ -24,11 +24,12 @@ import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
 import type { ApplianceOverview, Bond, NetworkAppliance, OverviewPort } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useCanChange } from "@/auth/siteAccess";
 import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
 import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { CloudComponentSections, CloudWayOutSection } from "@/components/appliances/CloudComponentSections";
+import { DuplicateApplianceModal } from "@/components/appliances/DuplicateApplianceModal";
 import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KIND_LABEL, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
@@ -53,12 +54,14 @@ import { MentionsSection } from "@/components/pages/MentionsSection";
 import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddressesSection";
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
-import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
+import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort, peerHidden } from "@/lib/appliances";
 import { poeLine, poeName, poeShort, takesPoe } from "@/lib/poe";
 import { portName, printedNumber } from "@/lib/ports";
+import { siteVlans } from "@/lib/vlans";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
 import { locale } from "@/i18n";
 import { usePageTitle } from "@/lib/pageTitle";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 
 function Count({ n, label, className }: { n: ReactNode; label: string; className?: string }) {
   return (
@@ -145,7 +148,7 @@ export function ApplianceDetailsPage() {
   const { applianceId = "" } = useParams<{ applianceId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const canWrite = useCanChange(applianceId);
   const { t } = useTranslation(["appliances", "common"]);
 
   // Host and interface renames elsewhere don't invalidate ["appliances"].
@@ -168,6 +171,7 @@ export function ApplianceDetailsPage() {
     setPickedIds([]);
     setRadioPicked(false);
     setSelectMode(false);
+    setDuplicateOpen(false);
   }, [applianceId]);
   // A port deleted elsewhere (a layout save) drops out of the selection.
   const picked = pickedIds.filter((id) => a?.ports.some((p) => p.id === id));
@@ -181,6 +185,7 @@ export function ApplianceDetailsPage() {
   const [connecting, setConnecting] = useState<OverviewPort | null>(null);
   const [disconnecting, setDisconnecting] = useState<OverviewPort | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [bondCreateOpen, setBondCreateOpen] = useState(false);
@@ -197,9 +202,8 @@ export function ApplianceDetailsPage() {
     setLayoutOpen(true);
     navigate(location.pathname, { replace: true, state: null });
   }, [openLayout, q.data, navigate, location.pathname]);
-  const wiring = !!selected || !!editing;
   const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
-  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: wiring });
+  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: !!editing });
   const interfacesQ = useQuery({ queryKey: ["interfaces"], queryFn: listInterfaces, enabled: !!selected });
   const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts, enabled: !!selected || !!bondAction });
@@ -213,12 +217,12 @@ export function ApplianceDetailsPage() {
     const ports = new Set<string>(airPortIds(appliancesQ.data ?? []));
     for (const l of linksQ.data ?? []) {
       if (l.peer_interface_id) ifaces.add(l.peer_interface_id);
-      ports.add(l.port_id);
+      if (l.port_id) ports.add(l.port_id);
       if (l.peer_port_id) ports.add(l.peer_port_id);
     }
     for (const hl of hostLinksQ.data ?? []) {
-      ifaces.add(hl.interface_a_id);
-      ifaces.add(hl.interface_b_id);
+      if (hl.interface_a_id) ifaces.add(hl.interface_a_id);
+      if (hl.interface_b_id) ifaces.add(hl.interface_b_id);
     }
     return { ifaces, ports };
   }, [appliancesQ.data, linksQ.data, hostLinksQ.data]);
@@ -251,6 +255,8 @@ export function ApplianceDetailsPage() {
       navigate("/appliances");
     },
   });
+
+  const vlanNames = useMemo(() => siteVlans(networksQ.data ?? [], a?.site_id), [networksQ.data, a?.site_id]);
 
   usePageTitle(a?.name, t("common:entities.appliances"));
   if (q.isLoading) {
@@ -358,13 +364,17 @@ export function ApplianceDetailsPage() {
     if (b.appliance_id) return `${appliancesQ.data?.find((x) => x.id === b.appliance_id)?.name ?? t("detail.applianceFallback")} · ${b.name}`;
     return `${hostsQ.data?.find((x) => x.id === b.host_id)?.hostname ?? t("connect.hostFallback")} · ${b.name}`;
   };
+  const portBond = a.bonds.find((b) => b.id === portEditing?.bond_id);
+  // An access point's cable goes to something this access doesn't see (#742).
+  const hiddenPorts = a.ports.filter(peerHidden);
+  const hiddenUplink = isAp && hiddenPorts.length > 0;
   const plain = appliancesQ.data?.find((x) => x.id === a.id) ?? null;
 
   const ip = applianceIp(a);
   const ipNetwork = a.management_ip ? a.management_network : a.addresses[0]?.network ?? a.management_network;
   const answerParts = {
     values: {
-      peer: air ? air.name : up?.peer ? peerLabel(up.peer) : "",
+      peer: air ? air.name : up?.peer ? peerLabel(up.peer) : hiddenUplink ? t("common:cantSee") : "",
       ssids: t("detail.answer.ssidCount", { count: a.wifis.length }),
       clients: t("detail.answer.clientCount", { count: a.wifi_clients.length }),
       used: portsInUse(a),
@@ -383,10 +393,10 @@ export function ApplianceDetailsPage() {
         ? "detail.answer.apClientsUplinkedAir"
         : "detail.answer.apUplinkedAir"
       : a.wifi_clients.length > 0
-      ? up?.peer
+      ? up?.peer || hiddenUplink
         ? "detail.answer.apClientsUplinked"
         : "detail.answer.apClientsNoUplink"
-      : up?.peer
+      : up?.peer || hiddenUplink
         ? "detail.answer.apUplinked"
         : "detail.answer.apNoUplink"
     : up?.peer
@@ -416,12 +426,19 @@ export function ApplianceDetailsPage() {
             {a.description && <span className="text-default-400">· {a.description}</span>}
           </div>
         </div>
-        <div className="flex gap-2 max-sm:w-full">
+        <div className="flex flex-wrap gap-2 @max-2xl:w-full">
           <ReadOnlyTooltip show={!canWrite}>
             <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!canWrite || !plain} onPress={() => setEditing(plain)}>
               {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
+          {!cloud && (
+            <ReadOnlyTooltip show={!canWrite}>
+              <Button variant="outline" size="sm" startContent={<CopyPlus size={13} />} isDisabled={!canWrite} onPress={() => setDuplicateOpen(true)}>
+                {t("duplicate.action")}
+              </Button>
+            </ReadOnlyTooltip>
+          )}
           {!isVirtual && (
             <Button variant="outline" size="sm" startContent={<Printer size={13} />} onPress={() => setPrintOpen(true)}>
               {t("detail.printLabel")}
@@ -600,7 +617,7 @@ export function ApplianceDetailsPage() {
           ) : (
             <div className="grid gap-[18px] @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:items-start">
               <div className="flex min-w-0 flex-col gap-3.5">
-                <FrontPanel appliance={a} selectedIds={pickedSet} onSelect={select} radioSelected={radioOpen} onSelectRadio={selectRadio} />
+                <FrontPanel appliance={a} vlanNames={vlanNames} selectedIds={pickedSet} onSelect={select} radioSelected={radioOpen} onSelectRadio={selectRadio} />
                 <FrontPanelLegend appliance={a} />
                 {free.length > 0 && (
                   <p className="text-xs text-default-400">
@@ -617,6 +634,7 @@ export function ApplianceDetailsPage() {
                 <SelectionInspector
                   a={a}
                   ids={picked}
+                  vlanNames={vlanNames}
                   canWrite={canWrite}
                   onClear={() => setPickedIds([])}
                   onRemove={(id) => setPickedIds((cur) => cur.filter((x) => x !== id))}
@@ -628,6 +646,7 @@ export function ApplianceDetailsPage() {
                 <PortInspector
                   a={a}
                   port={selected}
+                  vlanNames={vlanNames}
                   canWrite={canWrite}
                   onClose={() => setPickedIds([])}
                   onEdit={() => selected && setPortEditing(selected)}
@@ -683,7 +702,13 @@ export function ApplianceDetailsPage() {
                 )
             )}
           </div>
-          {!air && toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}
+          {hiddenPorts.map((p) => (
+            <div key={`hidden-${p.id}`} className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px] first:border-t-0">
+              <span className="min-w-[60px] shrink-0 font-mono text-[11.5px] text-default-400">{portName(p, a.kind)}</span>
+              <HiddenEnd />
+            </div>
+          ))}
+          {!air && toAppliances.length === 0 && hiddenPorts.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}
         </Section>
       </div>}
 
@@ -761,6 +786,7 @@ export function ApplianceDetailsPage() {
           setLayoutOpen(true);
         }}
       />
+      <DuplicateApplianceModal a={a} sites={sitesQ.data ?? []} isOpen={duplicateOpen} onClose={() => setDuplicateOpen(false)} />
       <PanelLayoutModal a={a} isOpen={layoutOpen} onClose={() => setLayoutOpen(false)} />
       <AppliancePortFormModal
         isOpen={!!portEditing}
@@ -768,7 +794,10 @@ export function ApplianceDetailsPage() {
         applianceId={a.id}
         applianceName={a.name}
         applianceKind={a.kind}
+        managed={a.managed}
         siteId={a.site_id}
+        vlanNames={vlanNames}
+        bond={portBond && { name: portBond.name, ports: a.ports.filter((p) => p.bond_id === portBond.id).map((p) => portName(p, a.kind)).join(", ") }}
         port={portEditing}
       />
       <ConnectPortModal

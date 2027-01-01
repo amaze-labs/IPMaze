@@ -5,14 +5,14 @@ import asyncio
 import hashlib
 import hmac
 import secrets
+from collections.abc import Collection
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import BackgroundTasks, Request, Response
-from sqlalchemy import update as sql_update
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import or_, update as sql_update
 from sqlmodel import Session, select
 
 import account_schedule
@@ -23,7 +23,7 @@ from db_lock import hold_and_refresh, lock_row, lock_rows
 from audit import record_audit
 from dependencies import SECRET_KEY, engine, verify_password
 from identity_proof import check_passkey, hold_while_signed_in, spend_code, throttle_proofs
-from logging_config import db_message, get_logger
+from logging_config import get_logger, log_failure
 from models import DeletionStep as Step
 from models import (
     OWNED_MODELS,
@@ -36,8 +36,13 @@ from models import (
     TenantMembership,
     User,
     UserPasskey,
+    current,
+    nobody_owning,
+    owning,
+    owns,
 )
 from routers._iface_wifi import hold_wifi_links
+from tenant_access import remove_ended_members
 
 log = get_logger("account_deletion")
 
@@ -53,27 +58,28 @@ JOB_INTERVAL = timedelta(hours=1)
 @dataclass(frozen=True)
 class WorkspaceFate:
     tenant: Tenant
-    # No other admin stays: it goes with the account.
+    # No other owner stays: it goes with the account, whoever else is an admin.
     deleted: bool
     other_members: int
-    # When the other admins are all going too, the day of the last of them:
+    other_admins: int
+    # When the other owners are all going too, the day of the last of them:
     # the workspace doesn't go before it.
     others_until: datetime | None = None
 
     @property
     def goes_now(self) -> bool:
-        """Nobody at all is left to administer it."""
+        """Nobody at all is left who owns it."""
         return self.deleted and self.others_until is None
 
 
 def workspaces_of(session: Session, user_id: UUID) -> list[WorkspaceFate]:
     """The shared workspaces the user is in, by name."""
-    mine = select(TenantMembership.tenant_id).where(TenantMembership.user_id == user_id)
+    mine = select(TenantMembership.tenant_id).where(TenantMembership.user_id == user_id, current())
     members: dict[UUID, list[tuple[TenantMembership, datetime | None]]] = {}
     for row, delete_after in session.exec(
         select(TenantMembership, User.delete_after)
         .join(User, User.id == TenantMembership.user_id)
-        .where(TenantMembership.tenant_id.in_(mine))
+        .where(TenantMembership.tenant_id.in_(mine), current())
     ):
         members.setdefault(row.tenant_id, []).append((row, delete_after))
     tenants = session.exec(select(Tenant).where(Tenant.id.in_(mine))).all()
@@ -86,13 +92,18 @@ def workspaces_of(session: Session, user_id: UUID) -> list[WorkspaceFate]:
 def _fate(
     tenant: Tenant, members: list[tuple[TenantMembership, datetime | None]], user_id: UUID
 ) -> WorkspaceFate:
-    admins = {m.user_id: delete_after for m, delete_after in members if m.role == ROLE_ADMIN}
-    others = [day for admin, day in admins.items() if admin != user_id]
-    deleted = user_id in admins and None not in others
+    marked = any(owns(m) for m, _ in members)
+    # As `owned_by`: with nobody marked, every admin.
+    owners = {
+        m.user_id: day for m, day in members if (owns(m) if marked else m.role == ROLE_ADMIN)
+    }
+    others = [day for owner, day in owners.items() if owner != user_id]
+    deleted = user_id in owners and None not in others
     return WorkspaceFate(
         tenant=tenant,
         deleted=deleted,
         other_members=len(members) - 1,
+        other_admins=sum(m.role == ROLE_ADMIN and m.user_id != user_id for m, _ in members),
         others_until=max(others, default=None) if deleted else None,
     )
 
@@ -347,22 +358,46 @@ def take_step(
 # The deletion
 # ---------------------------------------------------------------------
 
-def _admin_of(session: Session, user_id: UUID) -> set[UUID]:
+def owned_by(session: Session, user_id: UUID) -> set[UUID]:
+    """The workspaces the user is an owner of. Where nobody is marked as one
+    (`name_missing_owners`) its admins count: or the last of them could go, and
+    leave a workspace nobody can ever be named in."""
     return set(session.exec(
         select(TenantMembership.tenant_id).where(
-            TenantMembership.user_id == user_id, TenantMembership.role == ROLE_ADMIN
+            TenantMembership.user_id == user_id,
+            TenantMembership.role == ROLE_ADMIN,
+            or_(owning(), nobody_owning()),
         )
     ))
 
 
+def name_owners(session: Session, tenant_ids: Collection[UUID]) -> bool:
+    """Write that down: the admins of those of these tenants that have no owner
+    become its owners. Whether there was one. The caller holds the tenants,
+    reads the memberships after this, and commits."""
+    return session.exec(
+        sql_update(TenantMembership)
+        .where(
+            TenantMembership.tenant_id.in_(tenant_ids),
+            TenantMembership.role == ROLE_ADMIN,
+            nobody_owning(),
+        )
+        .values(is_owner=True)
+        .execution_options(synchronize_session=False)
+    ).rowcount > 0
+
+
 def _hold(session: Session, user_id: UUID) -> set[UUID]:
-    """Hold the account and every workspace it is an admin of until the
-    commit, and say which: the caller reads them again, one may have been
-    added while it waited. Of the last two admins of a workspace deleting
-    their accounts at once, the second waits here and finds itself the only
-    one (#452)."""
-    held = _admin_of(session, user_id)
+    """Hold the account and every workspace it owns until the commit, and say
+    which: the caller reads them again, one may have been added while it
+    waited. Of the last two owners of a workspace deleting their accounts at
+    once, the second waits here and finds itself the only one (#452).
+
+    The workspaces, then the account: naming an owner takes the two in this
+    order (`add_owner`, `routers/tenants.py`)."""
+    held = owned_by(session, user_id)
     lock_rows(session, Tenant, Tenant.id.in_(held))
+    name_owners(session, held)
     # A full lock, unlike everywhere else: a membership being added references
     # this row, and has to wait too.
     lock_row(session, User, user_id)
@@ -375,7 +410,7 @@ def hold_account(request: Request, session: Session, user: User) -> list[Workspa
     held = _hold(session, user.id)
     hold_while_signed_in(request, session, user)
     _refuse_scheduled(user)
-    if _admin_of(session, user.id) != held:
+    if owned_by(session, user.id) != held:
         raise api_error("account_deletion_changed")
     return workspaces_of(session, user.id)
 
@@ -416,10 +451,15 @@ def _closing_text(name: str, closing: account_schedule.Closing) -> str:
         "It is read-only from now on" if closing.read_only
         else f"It becomes read-only on {day(closing.read_only_from)}"
     )
+    keep = (
+        "To keep it, ask an owner to call off the deletion of their account." if closing.read_only
+        else f"To keep it, ask an owner to hand it over to somebody else before {day(closing.read_only_from)}."
+    )
     return (
-        f'The workspace "{mailer.one_line(name)}" on IPMaze is going to be deleted, because nobody stays to\n'
-        "administer it.\n\n"
-        f"{read_only}, and it is deleted for good on {day(closing.delete_after)}.\n\n"
+        f'The workspace "{mailer.one_line(name)}" on IPMaze is going to be deleted, because none of its\n'
+        "owners stays. Its other admins don't keep it.\n\n"
+        f"{read_only}, and it is deleted for good on {day(closing.delete_after)}.\n"
+        f"{keep}\n\n"
         "Until then you can download everything in it: open the workspace, then use\n"
         "Export in the notice at the top of the page. It is also in the workspace menu,\n"
         f"under Manage tenant > Backup.\n{mailer.public_base_url()}\n"
@@ -439,7 +479,7 @@ def tell_members(
         for member in session.exec(
             select(User)
             .join(TenantMembership, TenantMembership.user_id == User.id)
-            .where(TenantMembership.tenant_id == tenant_id, User.id != user_id)
+            .where(TenantMembership.tenant_id == tenant_id, User.id != user_id, current())
         ):
             if not _has_proven_address(member):
                 continue
@@ -456,8 +496,8 @@ def tell_members(
 
 def delete_user(session: Session, user: User, fates: list[WorkspaceFate]) -> None:
     """Delete the account, its Personal workspace and the shared ones in
-    `fates` that nobody else administers; one whose other admins are all
-    scheduled goes with the last of them. What it made in the others stays
+    `fates` that nobody else owns; one whose other owners are all scheduled
+    goes with the last of them. What it made in the others stays
     there (#443). The caller holds them all (`hold_account`), and commits."""
     for fate in fates:
         if fate.goes_now:
@@ -493,7 +533,7 @@ def delete_account(session: Session, user_id: UUID) -> bool:
         user is None
         or user.delete_after is None
         or user.delete_after > datetime.now(timezone.utc)
-        or _admin_of(session, user_id) != held
+        or owned_by(session, user_id) != held
     ):
         return False
     fates = workspaces_of(session, user_id)
@@ -504,14 +544,6 @@ def delete_account(session: Session, user_id: UUID) -> bool:
     )
     delete_user(session, user, fates)
     return True
-
-
-def _log_failure(exc: Exception, what: str) -> None:
-    """With its traceback, but for the database's: that one can hold a row."""
-    if isinstance(exc, DBAPIError):
-        log.error("%s: %s: %s", what, type(exc).__name__, db_message(exc))
-    else:
-        log.error("%s", what, exc_info=exc)
 
 
 def delete_due_accounts() -> int:
@@ -532,21 +564,56 @@ def delete_due_accounts() -> int:
                     continue
                 session.commit()
         except Exception as exc:  # noqa: BLE001 — the others still go
-            _log_failure(exc, f"Could not delete the account of user_id={user_id}")
+            log_failure(log, exc, f"Could not delete the account of user_id={user_id}")
             continue
         deleted += 1
         log.info("Account deleted at the end of its wait: user_id=%s", user_id)
     return deleted
 
 
+def name_missing_owners() -> int:
+    """In a tenant that has admins and no owner, the admins become owners
+    (#738). Only the version before leaves one, during a rolling update: it
+    creates tenants without the mark, and lets the last owner go while another
+    admin stays. Each in its own transaction; nothing is ever deleted here,
+    and a tenant without an admin is left as it is."""
+    with Session(engine) as session:
+        found = session.exec(
+            select(TenantMembership.tenant_id).distinct()
+            .where(TenantMembership.role == ROLE_ADMIN, nobody_owning())
+        ).all()
+    named_in = 0
+    for tenant_id in found:
+        try:
+            with Session(engine) as session:
+                lock_row(session, Tenant, tenant_id, key_share=True)
+                if not name_owners(session, [tenant_id]):
+                    continue
+                session.commit()
+        except Exception as exc:  # noqa: BLE001 — the others still get theirs
+            log_failure(log, exc, f"Could not name the owners of tenant_id={tenant_id}")
+            continue
+        named_in += 1
+        log.info("The admins of a tenant without an owner are its owners now: tenant_id=%s", tenant_id)
+    return named_in
+
+
 async def run_job(stop: asyncio.Event) -> None:
-    """`delete_due_accounts` now and every `JOB_INTERVAL`, until `stop`. With
-    no wait set too: somebody may be scheduled from before, or have chosen a
-    day."""
+    """`remove_ended_members`, `name_missing_owners`, then
+    `delete_due_accounts`, now and every `JOB_INTERVAL`, until `stop`. With no
+    wait set too: somebody may be scheduled from before, or have chosen a day."""
     while not stop.is_set():
+        try:
+            await asyncio.to_thread(remove_ended_members)
+        except Exception as exc:  # noqa: BLE001 — nothing depends on it
+            log_failure(log, exc, "Could not look for the accesses that ended")
+        try:
+            await asyncio.to_thread(name_missing_owners)
+        except Exception as exc:  # noqa: BLE001 — nobody's deletion waits for it
+            log_failure(log, exc, "Could not look for the tenants without an owner")
         try:
             await asyncio.to_thread(delete_due_accounts)
         except Exception as exc:  # noqa: BLE001 — the database is away: next time
-            _log_failure(exc, "Could not look for the accounts to delete")
+            log_failure(log, exc, "Could not look for the accounts to delete")
         with suppress(asyncio.TimeoutError):
             await asyncio.wait_for(stop.wait(), JOB_INTERVAL.total_seconds())

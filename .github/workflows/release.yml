@@ -55,7 +55,7 @@ jobs:
       build_matrix: ${{ steps.changed.outputs.build_matrix }}
     steps:
       # "Run workflow" offers every branch, and this publishes `latest` (#568).
-      # A test image of a change is the preview of its pull request.
+      # A test image of a change is the preview of its pull request or branch (checks.yml).
       - name: Only main is released
         if: github.ref != 'refs/heads/main'
         run: |

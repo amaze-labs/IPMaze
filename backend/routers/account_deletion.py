@@ -68,9 +68,10 @@ def preview_account_deletion(
 ):
     """What deleting the caller's account would take with it, when, and the
     confirmations it asks for, in order; and what is scheduled already. A
-    shared workspace goes with the account when nobody else is an admin of it,
-    or when the others are all going too: then with the last of them
-    (`others_until`). Browser session only."""
+    shared workspace goes with the account when nobody else is an owner of it,
+    even if it has other admins (`other_admins`), or when the other owners are
+    all going too: then with the last of them (`others_until`). Browser session
+    only."""
     user = _caller(request, session, user_data)
     return AccountDeletionPreview(
         workspaces=[
@@ -79,6 +80,7 @@ def preview_account_deletion(
                 name=fate.tenant.name,
                 outcome="deleted" if fate.deleted else "kept",
                 other_members=fate.other_members,
+                other_admins=fate.other_admins,
                 others_until=fate.others_until,
             )
             for fate in workspaces_of(session, user.id)
@@ -128,7 +130,7 @@ def delete_me(
     user_data: dict = Depends(verify_jwt),
 ):
     """Permanently delete the caller's account, their Personal workspace and
-    the shared workspaces where nobody else is an admin; what they created in
+    the shared workspaces where nobody else is an owner; what they created in
     the others stays there. Every step of `GET /api/users/me/deletion` must be
     confirmed first, and `workspace_ids` must name exactly the workspaces it
     lists as `deleted`: a 409 means the list changed, read it again.
@@ -165,7 +167,7 @@ def delete_me(
         request, session, action="user.delete", actor_user_id=user_id, actor_label=user.username,
         metadata={"workspaces": named([fate for fate in going if fate.goes_now])},
     )
-    # One of these goes later, with an admin who is going already.
+    # One of these goes later, with an owner who is going already.
     left = [fate.tenant.id for fate in going if not fate.goes_now]
     delete_user(session, user, fates)
     session.flush()

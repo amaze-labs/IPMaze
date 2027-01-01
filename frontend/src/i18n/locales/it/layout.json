@@ -16,6 +16,7 @@
   "deletion": {
     "account": "Il tuo account sarà sospeso il {{suspended}} ed eliminato il {{deleted}}.",
     "accountOnce": "Il tuo account sarà eliminato il {{deleted}}.",
+    "accountWorkspaces": "Verranno eliminati anche: {{names}}. Per conservare un workspace, rendi owner un altro membro prima del {{date}}; dopo puoi solo annullare l'eliminazione.",
     "workspace": "Questo workspace sarà eliminato il {{deleted}}, in sola lettura dal {{readOnly}}.",
     "workspaceOnce": "Questo workspace sarà eliminato il {{deleted}}.",
     "workspaceReadOnly": "Questo workspace sarà eliminato il {{deleted}}. È in sola lettura.",
@@ -36,6 +37,7 @@
     "openSettings": "Apri le impostazioni — accesso come {{user}}"
   },
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,6 +45,7 @@
   "tenantSwitcher": {
     "switch": "Cambia workspace",
     "manage": "Gestisci workspace",
+    "manageWorkspace": "Gestisci workspace",
     "create": "Crea workspace",
     "pendingBadge_one": "{{count}} invito in sospeso",
     "pendingBadge_many": "{{count}} inviti in sospeso",
@@ -56,14 +59,35 @@
   "form": {
     "optional": "(facoltativo)"
   },
-  "createTenant": {
+  "createWorkspace": {
     "title": "Nuovo workspace",
-    "context": "Un workspace condiviso in cui puoi invitare altre persone. Ne sarai il primo admin."
+    "context": "Scegli a cosa serve",
+    "advantage": "Vantaggio:",
+    "limit": "Limite:",
+    "personal": {
+      "private": "Lo vedi solo tu",
+      "simple": "Nessun membro o ruolo da gestire",
+      "keys": "Le tue chiavi API, per i tuoi script",
+      "taken": "Ne hai già uno",
+      "submit": "Crea workspace personale"
+    },
+    "tenant": {
+      "line": "La rete della tua azienda, gestita insieme",
+      "team": "Invita i colleghi, ognuno con un ruolo",
+      "audit": "Registro modifiche: sai chi ha cambiato cosa",
+      "mfa": "Puoi richiedere due fattori a tutti",
+      "keys": "Chiavi API che restano quando qualcuno se ne va",
+      "customers": "Un workspace separato per ogni cliente o sede",
+      "owners": "Più di un owner",
+      "members": "Membri e ruoli da seguire",
+      "submit": "Crea workspace condiviso"
+    }
   },
   "convertTenant": {
     "title": "Converti in workspace condiviso",
     "context": "Il tuo workspace personale",
-    "body": "Sposta <b>tutti</b> i tuoi siti, reti, Wi-Fi, host, interfacce, etichette e cluster personali in un nuovo workspace condiviso di cui sarai admin. Il tuo workspace personale resterà vuoto."
+    "body": "Sposta <b>tutti</b> i tuoi siti, reti, Wi-Fi, host, interfacce, etichette e cluster personali in un nuovo workspace condiviso di cui sarai owner.",
+    "personalGoes": "Il tuo workspace personale non ci sarà più. Gli script che usano le tue chiavi API dovranno inviare X-Tenant-ID. I token limitati al tuo workspace personale smettono di funzionare."
   },
   "noMatches": {
     "title": "Nessun risultato tra {{plural}}",
@@ -121,6 +145,8 @@
     }
   },
   "readOnly": "Sola lettura (ruolo viewer)",
+  "readOnlySites": "Il tuo accesso è limitato ad alcuni siti",
+  "readOnlyShared": "Usato anche dove non puoi vedere: sola lettura",
   "picker": {
     "createNew": "Crea nuovo",
     "noItems": "Nessun elemento disponibile",

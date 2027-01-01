@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/Button";
 import { portName } from "@/lib/ports";
 import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { uplinkKind } from "@/lib/uplinks";
+import { nodesHidden } from "@/lib/hostTree";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 
 const row = "flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-foreground/[0.06] py-2 text-[13px] first:border-t-0";
 const hostLink = "font-mono hover:underline";
@@ -93,8 +95,9 @@ export function VirtualSections({ a, canWrite }: { a: ApplianceOverview; canWrit
                 {h.id === a.parent_host_id && <Chip tone="success">{t("virtual.current")}</Chip>}
               </div>
             ))}
+            {nodesHidden(a) && <HiddenEnd className="text-[13px]" />}
           </div>
-          {a.parents.length === 0 ? (
+          {nodesHidden(a) ? null : a.parents.length === 0 ? (
             <p className="text-[13px] text-default-400">{t("virtual.noParents")}</p>
           ) : (
             <p className="mt-2 text-xs text-default-400">

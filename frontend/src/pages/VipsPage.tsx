@@ -11,10 +11,11 @@ import { listSites } from "@/api/endpoints/sites";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import type { ApplianceOverview, Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
-import { SplitListShell } from "@/components/common/SplitList";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
+import { SplitListShell, splitDetailSide, splitListSide } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { VipFormModal } from "@/components/vips/VipFormModal";
 import VipDetailPane from "@/components/vips/split/VipDetailPane";
@@ -46,7 +47,7 @@ export function VipsPage() {
   const { vipId = null } = useParams<{ vipId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const { canAdd: canWrite, canChange, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
   const keepSite = useKeepSite();
@@ -104,7 +105,7 @@ export function VipsPage() {
     const err = (vipsQ.error ?? networksQ.error) as Error | null;
     return (
       <div className="flex min-h-0 w-full flex-1">
-        <div className="flex w-full flex-col md:w-auto md:min-h-0">
+        <div className={splitListSide(false)}>
           <SplitListShell title={t("common:entities.vips")} label={t("listLabel")}>
             {loading ? undefined : (
               <EmptyState
@@ -127,12 +128,14 @@ export function VipsPage() {
     );
   }
 
-  const detailOnPhone = !!vipId;
+  if (siteless) return <NoSiteAccess />;
+
+  const detailOpen = !!vipId;
   return (
-    // md+: the shell's full-bleed column is the viewport, so each pane
-    // scrolls on its own. Phones: one pane at a time, on the page scroll.
+    // lg+: both panes; below, one at a time. From md the shell's full-bleed
+    // column is the viewport and a pane scrolls on its own, on a phone the page does.
     <div className="flex min-h-0 w-full flex-1">
-      <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+      <div className={splitListSide(detailOpen)}>
         <VipListPane
           vips={scoped}
           scopedCount={scoped.length}
@@ -152,11 +155,7 @@ export function VipsPage() {
           }}
         />
       </div>
-      <div
-        className={
-          detailOnPhone ? "flex min-w-0 flex-1 flex-col md:min-h-0" : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col"
-        }
-      >
+      <div className={splitDetailSide(detailOpen)}>
         <VipDetailPane
           vip={selected}
           notFound={notFound}
@@ -167,7 +166,7 @@ export function VipsPage() {
           appliances={appliances}
           vips={vips}
           vipCount={scoped.length}
-          canWrite={canWrite}
+          canWrite={canChange(selected?.id)}
           onEdit={() => {
             setEditing(selected ?? null);
             setFormOpen(true);
