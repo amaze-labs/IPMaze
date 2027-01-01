@@ -8,6 +8,7 @@ import { Cloud, Download, MapPin, Moon, Printer, RefreshCw, Share2, Sun, SunMoon
 import { getAppVersion } from "@/api/endpoints/auth";
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
+import { IN_LINE_OVERVIEW_KEY, listInLineOverview } from "@/api/endpoints/inLineDevices";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
@@ -137,15 +138,16 @@ export function InfrastructurePage() {
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
   // A pair of routers holds a gateway with a VIP (#598).
   const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips });
+  const inLineQ = useQuery({ queryKey: IN_LINE_OVERVIEW_KEY, queryFn: listInLineOverview, refetchOnMount: "always" });
   // Same cache entry as the sidebar's tag: immutable for the session.
   const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version ?? null;
-  const queries = [sitesQ, networksQ, hostsQ, appliancesQ, vpnsQ, overviewQ, wifisQ, vipsQ];
+  const queries = [sitesQ, networksQ, hostsQ, appliancesQ, vpnsQ, overviewQ, wifisQ, vipsQ, inLineQ];
   const loading = queries.some((q) => q.isLoading);
   const error = queries.find((q) => q.error)?.error as Error | undefined;
 
   const model = useMemo(
     () =>
-      sitesQ.data && networksQ.data && hostsQ.data && appliancesQ.data && vpnsQ.data && overviewQ.data && wifisQ.data && vipsQ.data
+      sitesQ.data && networksQ.data && hostsQ.data && appliancesQ.data && vpnsQ.data && overviewQ.data && wifisQ.data && vipsQ.data && inLineQ.data
         ? buildInfraModel({
             sites: sitesQ.data,
             networks: networksQ.data,
@@ -156,9 +158,10 @@ export function InfrastructurePage() {
             overviews: overviewQ.data,
             wifis: wifisQ.data,
             vips: vipsQ.data,
+            inLine: inLineQ.data,
           })
         : null,
-    [sitesQ.data, networksQ.data, hostsQ.data, appliancesQ.data, vpnsQ.data, overviewQ.data, wifisQ.data, vipsQ.data]
+    [sitesQ.data, networksQ.data, hostsQ.data, appliancesQ.data, vpnsQ.data, overviewQ.data, wifisQ.data, vipsQ.data, inLineQ.data]
   );
   const shownSites = useMemo(() => (model ? (siteId ? model.sites.filter((s) => s.site.id === siteId) : model.sites) : []), [model, siteId]);
   const pathHost: HostOverview | undefined = hostId ? model?.hostById.get(hostId) : undefined;

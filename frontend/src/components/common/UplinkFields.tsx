@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { UPLINK_KINDS, UPLINK_ROLES, type UplinkKind, type UplinkRole } from "@/api/schemas";
 import { PublicAddressesField, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
+import { PathFields } from "@/components/inLine/PathFields";
 import { ModalSection } from "@/components/ui/Modal";
 import { SelectInput, SelectItem, TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import type { UplinkDraft } from "@/lib/uplinks";
@@ -26,6 +27,7 @@ export function UplinkFields({
   isDisabled = false,
   siteId,
   uplinkId,
+  from,
   addressesRef,
 }: {
   value: UplinkDraft;
@@ -42,6 +44,9 @@ export function UplinkFields({
   siteId: string | null | undefined;
   /** The line as recorded; none yet on a new one. */
   uplinkId?: string | null;
+  /** The device the line lands on. Left out where a line passes through
+   *  nothing: a cellular port is the modem itself (#749). */
+  from?: string;
   /** The form's Save asks the field for what is still typed. */
   addressesRef?: Ref<PublicAddressesHandle>;
 }) {
@@ -158,6 +163,9 @@ export function UplinkFields({
             self={{ uplinkId }}
             isDisabled={isDisabled}
           />
+          {from !== undefined && (
+            <PathFields line value={value.path} onChange={(path) => set({ path })} recorded={value.through} site={siteId ?? null} from={from} />
+          )}
           <p className="text-[11px] text-default-500 pl-1">{t("portForm.uplink.hint")}</p>
         </div>
       )}

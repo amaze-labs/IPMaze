@@ -52,6 +52,7 @@ CLOSED_SETS: dict[str, tuple[str, str]] = {
     "ALLOWED_PANEL_ALIGNS": ("panel_blocks", "align"),
     "ALLOWED_UPLINK_KINDS": ("uplinks", "kind"),
     "ALLOWED_UPLINK_ROLES": ("uplinks", "role"),
+    "ALLOWED_IN_LINE_KINDS": ("in_line_devices", "kind"),
 }
 CLOSED_SETS_EXEMPT: dict[str, str] = {
     "ALLOWED_BANDS": "a label: nothing behaves differently per band",
@@ -113,7 +114,11 @@ def _assert_imports_cleanly_and_is_a_current_export(client, doc):
     # in routers/host_links.py), fresh on every import: compare the pairs.
     for d in (exported, expected):
         d["host_links"] = sorted(
-            sorted((link["interface_a_ref"], link["interface_b_ref"])) for link in d["host_links"]
+            min(
+                (link["interface_a_ref"], link["interface_b_ref"], [s["device_ref"] for s in link["path"]]),
+                (link["interface_b_ref"], link["interface_a_ref"], [s["device_ref"] for s in link["path"]][::-1]),
+            )
+            for link in d["host_links"]
         )
     # Compared list by list so a failure names the list, not a 2 MB blob.
     assert exported.keys() == expected.keys()
@@ -169,6 +174,25 @@ def test_wifi_clients_both_pinned_and_roaming(doc):
     assert any(len(i.get("wifi_ap_refs") or []) == 1 for i in on_air), "no client pinned to one AP"
     assert any(len(i.get("wifi_ap_refs") or []) > 1 for i in on_air), "no client joining a set of APs (#363)"
     assert any(not i.get("wifi_ap_refs") for i in on_air), "no roaming client"
+
+
+def test_every_case_of_a_path(doc):
+    """What a cable or a line passes through (#749)."""
+    devices = {d["_ref"]: d for d in doc["in_line_devices"]}
+    paths = {key: [row["path"] for row in doc[key] if row["path"]] for key in ("appliance_links", "host_links", "uplinks")}
+    assert all(paths.values()), "no path on one of the three"
+    assert any(len(path) > 1 for path in paths["appliance_links"]), "no cable through several"
+    assert any(row["interface_ref"] and row["path"] for row in doc["uplinks"]), "no path on a host's line"
+    used = [step["device_ref"] for rows in paths.values() for path in rows for step in path]
+    assert any(used.count(ref) > 1 for ref in devices), "no device with several cables"
+    assert any(d["positions"] > used.count(ref) for ref, d in devices.items()), "no free position"
+    ports = {p["_ref"]: p for p in doc["appliance_ports"]}
+    on_poe = {
+        (devices[step["device_ref"]]["poe_standard"] is not None, ports[row["port_ref"]]["poe"])
+        for row in doc["appliance_links"] for step in row["path"]
+        if devices[step["device_ref"]]["kind"] == "poe_injector"
+    }
+    assert on_poe >= {(True, False), (False, True)}, "an injector after a port with no PoE, one of no known standard after one with it"
 
 
 def test_networks_with_one_wifi_and_with_several(doc):

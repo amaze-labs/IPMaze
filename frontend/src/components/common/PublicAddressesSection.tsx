@@ -14,6 +14,7 @@ import { CopyableValue } from "@/components/common/CopyableValue";
 import { PublicAddressDialog, type PublicAddressDraft } from "@/components/common/PublicAddressDialog";
 import { Section } from "@/components/common/Section";
 import { SetUpLineDialog, type Subscription } from "@/components/common/SetUpLineDialog";
+import { PathInline } from "@/components/inLine/parts";
 import { Button } from "@/components/ui/Button";
 import { locale } from "@/i18n";
 import { portTag } from "@/lib/ports";
@@ -153,6 +154,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
         </Chip>
         {u.carrier && <span className="text-default-500">{u.carrier}</span>}
         {speed && <span className="font-mono text-xs text-default-500 tabular-nums">{speed}</span>}
+        <PathInline path={u.path} />
         {empty && (
           <span className="text-xs text-default-400">
             {/* A line from before #610 (an offline copy) has its address and no rows. */}

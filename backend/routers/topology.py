@@ -59,6 +59,7 @@ from models import (
 )
 from routers._appliance_addresses import load_appliance_addresses
 from routers._iface_label import interface_label
+from routers._in_line import load_paths, read_path
 from routers._link_speed import link_speed
 from routers._port_name import unnumbered_indexes
 from routers._scope import scope_list, scoped_get
@@ -339,6 +340,15 @@ def get_topology(
         and hl.interface_b_id in inc_interfaces
     ]
 
+    # What the cables pass through (#749), from `source` to `target`.
+    paths = {
+        **load_paths(session, ApplianceLink, [ln.id for ln in inc_links]),
+        **load_paths(session, HostLink, [hl.id for hl in inc_host_links]),
+    }
+
+    def _path(cable_id: UUID) -> list[dict]:
+        return [step.model_dump(mode="json") for step in read_path(paths.get(cable_id, []))]
+
     # Interface→bridge attachments (#75): only when BOTH interfaces are in focus.
     inc_interface_bridges = [
         ib
@@ -596,6 +606,7 @@ def get_topology(
         # The speed to expect (#726), null while an end's is not recorded.
         far = ports_by_id[ln.peer_port_id] if ln.peer_port_id is not None else ifaces_by_id[ln.peer_interface_id]
         data["link_speed"] = link_speed(src_port.speed, far.speed)
+        data["path"] = _path(ln.id)
         _add_edge(
             TopoEdge(
                 id=f"cable:{ln.id}",
@@ -642,6 +653,7 @@ def get_topology(
                     ),
                     "target_bond_name": _bond_name(iface_b.bond_id),
                     "link_speed": link_speed(iface_a.speed, iface_b.speed),
+                    "path": _path(hl.id),
                 },
             )
         )

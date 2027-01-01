@@ -123,7 +123,9 @@
       "linkLag": "appliance ⇄ appliance, LAG"
     },
     "airUplink": "uplink over the air → {{name}}",
-    "airLabel": "{{a}} → {{b}}, over the air"
+    "airLabel": "{{a}} → {{b}}, over the air",
+    "patchPanel": "Patch panel · {{used}} of {{total}} in use",
+    "through": "through {{path}}"
   },
   "logical": {
     "gw": "gw {{gw}}",

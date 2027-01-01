@@ -123,7 +123,9 @@
       "linkLag": "Gerät ⇄ Gerät, LAG"
     },
     "airUplink": "Uplink über Funk → {{name}}",
-    "airLabel": "{{a}} → {{b}}, über Funk"
+    "airLabel": "{{a}} → {{b}}, über Funk",
+    "patchPanel": "Patchpanel · {{used}} von {{total}} belegt",
+    "through": "über {{path}}"
   },
   "logical": {
     "gw": "GW {{gw}}",

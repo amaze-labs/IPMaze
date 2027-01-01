@@ -59,6 +59,7 @@ def _place(post, name: str, net: int) -> dict[str, str]:
     d["vip"] = post("vips", hostname=f"{name}-vip", ip=f"{ip}.20", network_id=d["lan"], cluster_id=d["cluster"])
     d["kept"] = post("reservations", network_id=d["lan"], ip=f"{ip}.30", note=name)
     d["address"] = post("public-addresses", address=f"198.51.100.{net}", site_id=d["site"])
+    d["panel"] = post("in-line-devices", kind="patch_panel", name=f"{name}-panel", site_id=d["site"], positions=24)
     d["vnet"] = post("sites", name=f"{name}-cloud", cloud=True)
     return d
 
@@ -113,7 +114,7 @@ _IDS = {
     "appliance_id": "router", "port_id": "port", "bond_id": "bond", "cluster_id": "cluster", "interface_id": "nic",
     "vm_interface_id": "vnic", "bridge_interface_id": "bridge", "host_id": "node", "label_id": "label",
     "network_id": "lan", "address_id": "address", "member_id": "member", "route_id": "route", "site_id": "site",
-    "vpn_id": "vpn", "reservation_id": "kept", "vip_id": "vip", "wifi_id": "wifi",
+    "vpn_id": "vpn", "reservation_id": "kept", "vip_id": "vip", "wifi_id": "wifi", "device_id": "panel",
 }
 
 # (route, the id in its body) -> (what it names, the rest of a body that is right)
@@ -145,6 +146,17 @@ _field("PUT appliances/{appliance_id}/panel", "port", "port_numbers[].port_id",
        panel_layout={"blocks": [{"first": 1, "last": 6}]}, port_numbers=[{"number": 3}])
 _field("POST appliances/{appliance_id}/ports/{port_id}/link", "free", "peer_interface_id")
 _field("POST appliances/{appliance_id}/ports/{port_id}/link", "port", "peer_port_id")
+# What a cable or a line passes through (#749).
+_step = {"path": [{"position": 1}]}
+_field("POST appliances/{appliance_id}/ports/{port_id}/link", "panel", "path[].device_id", **_step,
+       peer_interface_id="milan:free")
+_field("POST interfaces/{interface_id}/link", "panel", "path[].device_id", **_step, peer_interface_id="milan:free")
+_field("PUT appliances/{appliance_id}/ports/{port_id}/link/path", "panel", "path[].device_id", **_step)
+_field("PUT interfaces/{interface_id}/link/path", "panel", "path[].device_id", **_step)
+_field("PUT appliances/{appliance_id}/ports/{port_id}/uplink", "panel", "path[].device_id", **_step, kind="fiber", make_wan=True)
+_field("PUT interfaces/{interface_id}/uplink", "panel", "path[].device_id", **_step, kind="fiber")
+_field("POST in-line-devices", "site", "site_id", kind="ont", name="new")
+_field("PUT in-line-devices/{device_id}", "site", "site_id")
 _field("POST bonds", "node", "host_id", name="new", member_ids=[])
 _field("POST bonds", "router", "appliance_id", name="new", member_ids=[])
 _field("POST bonds", "two", "member_ids", name="new", host_id="milan:node")
@@ -349,7 +361,11 @@ def test_all_they_can_do_at_their_site(app, milan_only, world):
     member = do("POST hosts", {"hostname": "member", "kind": "physical", "cluster_id": milan["cluster"]})
     far = do("POST interfaces", {"host_id": member, "name": "a", "network_id": milan["spare"], "ip": "10.1.1.9"})
     do("PUT hosts/{host_id}/interfaces/order", {"interface_ids": [far]}, host_id=member)
-    do(f"POST {I}/link", {"peer_interface_id": far}, interface_id=milan["free"])
+    panel = do("POST in-line-devices", {"name": "pp", "kind": "patch_panel", "site_id": milan["site"], "positions": 24})
+    do("PUT in-line-devices/{device_id}", {"positions": 48}, device_id=panel)
+    path = {"path": [{"device_id": panel, "position": 30}]}
+    do(f"POST {I}/link", {"peer_interface_id": far, **path}, interface_id=milan["free"])
+    do(f"PUT {I}/link/path", path, interface_id=milan["free"])
     do(f"DELETE {I}/link", interface_id=milan["free"])
     do(f"PUT {I}/uplink", {"kind": "fiber", "role": "primary"}, interface_id=milan["free"])
     do(f"DELETE {I}/uplink", interface_id=milan["free"])
@@ -367,7 +383,9 @@ def test_all_they_can_do_at_their_site(app, milan_only, world):
     port = do(f"POST {P}", {"number": 9}, appliance_id=switch)
     do(f"PUT {P}/{{port_id}}", {"label": "x"}, appliance_id=switch, port_id=port)
     do(f"POST {P}/{{port_id}}/link", {"peer_interface_id": far}, appliance_id=switch, port_id=port)
+    do(f"PUT {P}/{{port_id}}/link/path", path, appliance_id=switch, port_id=port)
     do(f"DELETE {P}/{{port_id}}/link", appliance_id=switch, port_id=port)
+    do("DELETE in-line-devices/{device_id}", device_id=panel)
     do(f"PUT {P}/{{port_id}}/uplink", {"kind": "cable", "role": "primary", "public_addresses": ["198.51.100.40"]},
        port_id=milan["wan"])
     do(f"DELETE {P}/{{port_id}}/uplink", port_id=milan["wan"])

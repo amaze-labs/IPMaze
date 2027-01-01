@@ -26,6 +26,7 @@ const KIND_LABEL: Record<PageLinkKind, () => string> = {
   cluster: () => i18n.t("common:entities.clusters"),
   wifi: () => i18n.t("common:entities.wifi"),
   page: () => i18n.t("common:entities.documentation"),
+  "in-line-device": () => i18n.t("common:entities.in_line_devices"),
 };
 const PER_KIND = 8;
 
