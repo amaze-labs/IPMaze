@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Spinner } from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/Button";
 import { TextInput } from "@/components/ui/fields";
 import { locale } from "@/i18n";
 import { getPageDraft, NEW_PAGE, setPageDraft, type PageDraft } from "@/lib/pageDrafts";
-import type { PageRecords } from "./useRecords";
+import { linksIn } from "@/lib/pageLinks";
+import { useRecords } from "./useRecords";
 
 const PageTextEditor = lazy(() => import("./PageTextEditor"));
 
@@ -24,7 +25,6 @@ export function PageEditPane({
   pageId,
   page,
   scope,
-  records,
   onClose,
 }: {
   /** Its id, or `NEW_PAGE`. */
@@ -32,7 +32,6 @@ export function PageEditPane({
   /** As it is saved now; undefined for a new one, or one deleted meanwhile. */
   page: Page | undefined;
   scope: string | null;
-  records: PageRecords;
   /** Done, with the page to show. */
   onClose: (id: string | null) => void;
 }) {
@@ -42,6 +41,7 @@ export function PageEditPane({
     () => getPageDraft(scope, pageId) ?? { title: page?.title ?? "", body: page?.body ?? "", revision: page?.revision ?? null },
   );
   const [initial] = useState(draft.body);
+  const records = useRecords(useMemo(() => linksIn(draft.body), [draft.body]));
   const [askDiscard, setAskDiscard] = useState(false);
 
   const isDirty = (d: PageDraft) => d.title !== (page?.title ?? "") || d.body !== (page?.body ?? "");

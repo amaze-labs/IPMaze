@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { NotebookText, RefreshCw, Trash2 } from "lucide-react";
@@ -17,6 +17,7 @@ import { PageListPane } from "@/components/pages/PageListPane";
 import { usePages } from "@/components/pages/usePages";
 import { useRecords } from "@/components/pages/useRecords";
 import { getPageDraft, NEW_PAGE, setPageDraft } from "@/lib/pageDrafts";
+import { linksIn } from "@/lib/pageLinks";
 import { usePageTitle } from "@/lib/pageTitle";
 
 /**
@@ -35,8 +36,8 @@ export function DocumentationPage() {
   const { activeTenantId: scope } = useTenant();
   const { canWriteAll: canWrite, limited } = useSiteAccess();
   const pagesQ = usePages();
-  const records = useRecords();
   const page = pagesQ.data?.find((p) => p.id === pageId);
+  const records = useRecords(useMemo(() => linksIn(page?.body ?? ""), [page?.body]));
   const isNew = pageId === NEW_PAGE;
   // A page deleted while it is being written stays open: the text is there.
   const isEditing = canWrite && !!pageId && (isNew || (editAsked && (!!page || !!getPageDraft(scope, pageId))));
@@ -89,7 +90,6 @@ export function DocumentationPage() {
             pageId={pageId}
             page={page}
             scope={scope}
-            records={records}
             onClose={(id) => navigate(id ? `/pages/${id}` : "/pages", { replace: true })}
           />
         ) : (
