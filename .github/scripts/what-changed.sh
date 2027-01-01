@@ -6,6 +6,7 @@
 #   images        every image, as a job matrix
 #   rebuild       the keys of the images whose content changed
 #   build_matrix  those images, once per architecture, as a job matrix
+#   publish_matrix  those images, once each, as a job matrix
 #   verify        the keys of the verify-*.yml to run
 # One list for the checks (checks.yml) and the release (release.yml).
 set -euo pipefail
@@ -42,4 +43,6 @@ echo "build_matrix=$(jq -c --argjson keys "$rebuild" '
     | . + ({arch: "amd64", runner: "ubuntu-latest", platform: "linux/amd64"},
            {arch: "arm64", runner: "ubuntu-24.04-arm", platform: "linux/arm64"})
   ]}' "$config")"
+echo "publish_matrix=$(jq -c --argjson keys "$rebuild" '
+  {include: [.images[] | select(.key as $k | $keys | index($k)) | del(.paths)]}' "$config")"
 echo "verify=$verify"
