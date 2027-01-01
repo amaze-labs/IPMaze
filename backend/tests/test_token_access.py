@@ -298,8 +298,15 @@ def test_an_id_of_another_scope_in_a_body_is_one_that_does_not_exist(app, shared
     assert _export(carol) == own
 
 
+# A purpose of /api/search/choices that is about that id (#752).
+_PURPOSE = {
+    "host_id": "node", "interface_id": "interface", "port_id": "appliance", "appliance_id": "bridge",
+    "site_id": "mesh_peer", "network_id": "host",
+}
+
+
 def test_an_id_of_another_scope_in_a_filter_finds_nothing(app, shared, make_client):  # noqa: F811
-    from dependencies import get_context
+    from dependencies import engine, get_context
     from openapi_contract import _calls
 
     alice, _bob, carol, tenant = shared
@@ -313,12 +320,17 @@ def test_an_id_of_another_scope_in_a_filter_finds_nothing(app, shared, make_clie
         for param in route.dependant.query_params:
             if param.name not in _MODEL:
                 continue
-            theirs = _ids_for((param.name,), None, UUID(tenant))[param.name]
+            model = _MODEL[param.name]
+            with Session(engine) as s:
+                theirs = str(s.exec(select(model.id).where(model.tenant_id == UUID(tenant))).first())
             url = route.path_format.format(**paths)
-            r = alice.get(url, params={param.name: theirs}, headers={"X-Tenant-ID": tenant})
+            params = {param.name: theirs}
+            if url == "/api/search/choices":
+                params["purpose"] = _PURPOSE[param.name]
+            r = alice.get(url, params=params, headers={"X-Tenant-ID": tenant})
             assert r.status_code in (200, 404), r.text
             for caller, headers in ((carol, {}), (make_client(), token)):
-                r = caller.get(url, params={param.name: theirs}, headers=headers)
+                r = caller.get(url, params=params, headers=headers)
                 tried += 1
                 found = r.json() if r.status_code == 200 else None
                 if found and not (isinstance(found, dict) and not any(found.values())):
