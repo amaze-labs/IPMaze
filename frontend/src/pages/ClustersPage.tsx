@@ -6,10 +6,10 @@ import { Boxes, Layers, MapPin, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { deleteCluster, listClusters } from "@/api/endpoints/clusters";
-import { listHosts, listHostsOverview } from "@/api/endpoints/hosts";
+import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listSites } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
-import type { Cluster, Host, HostOverview, Vip } from "@/api/schemas";
+import type { Cluster, HostOverview, Vip } from "@/api/schemas";
 import { useSiteAccess } from "@/auth/siteAccess";
 import { ClusterBoard } from "@/components/clusters/board/ClusterBoard";
 import { ClusterInspector } from "@/components/clusters/board/ClusterInspector";
@@ -32,7 +32,6 @@ import { usePageTitle } from "@/lib/pageTitle";
 const NO_CLUSTERS: Cluster[] = [];
 const NO_ROWS: HostOverview[] = [];
 const NO_VIPS: Vip[] = [];
-const NO_HOSTS: Host[] = [];
 const ALL_SITES = "__all__";
 
 interface Filters {
@@ -64,7 +63,6 @@ export function ClustersPage() {
   const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips });
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
   // The editor's member pickers take the plain lists.
-  const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts });
 
   const clusters = clustersQ.data ?? NO_CLUSTERS;
   const rows = rowsQ.data ?? NO_ROWS;
@@ -277,7 +275,6 @@ export function ClustersPage() {
         isOpen={formOpen}
         onClose={() => setFormOpen(false)}
         cluster={editing}
-        hosts={hostsQ.data ?? NO_HOSTS}
         vips={vips}
         onCreated={(c) => navigate(href(c.id))}
       />
