@@ -79,3 +79,13 @@ def test_ignoring_and_forgetting_only_there(team, net, make_client):  # noqa: F8
     r = call(f"/api/networks/{net[MILAN]}/scan", "DELETE")
     assert r.status_code == 200, r.text
     assert [s["subnet"] for s in alice.get("/api/scans", headers=_in(t)).json()] == [ROME]
+
+
+def test_the_next_free_address_passes_over_what_answered_there(team, net, make_client):  # noqa: F811
+    t, alice, milan, _ = team
+    made = _make(alice, t, sites=_limit(milan))
+    path = f"/api/networks/{net[MILAN]}/next-ip"
+    first = _call(make_client, made, path).json()["ip"]
+    r = alice.post(f"/api/sites/{milan}/agent/scan", headers=_in(t), json=_report(MILAN, (first, PHONE)))
+    assert r.status_code == 204, r.text
+    assert _call(make_client, made, path).json()["ip"] not in (first, None)

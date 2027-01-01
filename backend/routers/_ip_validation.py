@@ -88,6 +88,8 @@ class NetworkAllocation:
     endpoints: tuple[str, ...]       # network / broadcast, () on point-to-point
     pool: Optional[tuple[int, int]]  # inclusive int range, never materialised
     point_to_point: bool
+    # Addresses that answered the last scan (#595): offered last.
+    answered: set[str] = field(default_factory=set)
 
     def usable(self) -> int:
         return self.network.num_addresses - len(self.endpoints)
@@ -187,21 +189,26 @@ class NetworkAllocation:
         return a.version == self.network.version and c_lo <= int(a) <= c_hi
 
     def first_free(self) -> Optional[str]:
-        """The lowest candidate that is neither taken nor in the DHCP pool.
-        Walks integers and jumps over the pool in one step: a /16 pool would
+        """The lowest candidate that is neither taken nor in the DHCP pool, and
+        that nobody answered at in the last scan (#595). Where somebody did at
+        every free one (a firewall that answers for all), the lowest of them:
+        a scan takes no address, so it never makes a network full. Walks integers and jumps over the pool in one step: a /16 pool would
         otherwise be 65k iterations on every `/usage` call."""
         taken = self._taken()
         addr_type = type(self.network.network_address)
         i, hi = self._candidate_range()
+        answered = None
         while i <= hi:
             if self.pool is not None and self.pool[0] <= i <= self.pool[1]:
                 i = self.pool[1] + 1
                 continue
             s = str(addr_type(i))
             if s not in taken:
-                return s
+                if s not in self.answered:
+                    return s
+                answered = answered or s
             i += 1
-        return None
+        return answered
 
 
 def load_used_ips(session: Session, network_id: UUID) -> set[str]:
@@ -336,9 +343,10 @@ def consume_reservation(session: Session, network_id: Optional[UUID], ip: Option
         session.delete(r)
 
 
-def network_allocation(net: Network, used: set[str]) -> NetworkAllocation:
+def network_allocation(net: Network, used: set[str], answered: Optional[set[str]] = None) -> NetworkAllocation:
     """Build the allocation view of `net` from the addresses already in use
-    (`load_used_ips`, or a bulk equivalent). The DHCP pool is kept as an
+    (`load_used_ips`, or a bulk equivalent) and, where an address is offered,
+    those that answered its last scan (`answered_ips`). The DHCP pool is kept as an
     inclusive integer range: a /16 pool would be 65k strings otherwise."""
     netw = ip_network(net.subnet, strict=False)
     endpoints = _reserved_endpoints(net.subnet)
@@ -357,6 +365,7 @@ def network_allocation(net: Network, used: set[str]) -> NetworkAllocation:
         endpoints=tuple(str(ip_address(e)) for e in endpoints) if endpoints else (),
         pool=pool,
         point_to_point=point_to_point,
+        answered=answered or set(),
     )
 
 

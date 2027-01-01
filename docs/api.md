@@ -366,7 +366,9 @@ An invitation never makes one: invite an admin, then name them.
 
 ## Examples
 
-Next free address of a network (outside its DHCP pool):
+Next free address of a network, outside its DHCP pool. One that answered the
+network's [last scan](#network-scans) comes last, even if nothing is recorded
+there:
 
 ```bash
 curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \

@@ -38,6 +38,7 @@ from routers._iface_wifi import network_wifi_ids, network_wifi_links, pinned_off
 from routers._ip_validation import load_addresses_in_use, load_used_ips, network_allocation
 from routers._public_addresses import Recorded, load_recorded, owner_kind, used_public_ips
 from routers._port_name import load_unnumbered_indexes, port_name
+from routers._scan import answered_ips
 from routers._scope import owner_fields, scope_list, scoped_get
 from routers._subnet_place import refuse_subnet_twice
 
@@ -277,11 +278,12 @@ def read_networks_usage(
     if not networks:
         return []
     in_use = load_addresses_in_use(session, networks, load_recorded(session, ctx))
+    answered = answered_ips(session, ctx, networks)
 
     out: list[NetworkUsage] = []
     for net in networks:
         use = in_use[net.id]
-        alloc = network_allocation(net, use.ips)
+        alloc = network_allocation(net, use.ips, answered.get(net.id))
         out.append(
             NetworkUsage(
                 network_id=net.id,
@@ -328,12 +330,15 @@ def next_ip(
     ctx: RequestContext = Depends(get_context),
 ):
     """The first free, assignable address in this network — the authoritative
-    suggestion the UI auto-fills on network selection. Read-only, scoped, no
-    audit. 409 when no static address is free outside the DHCP pool (the
+    suggestion the UI auto-fills on network selection. One that answered the
+    network's last scan is offered only when no other is left. Read-only, scoped,
+    no audit. 409 when no static address is free outside the DHCP pool (the
     network may still have leases — see /usage `full`)."""
     net = scoped_get(session, Network, network_id, ctx, "network_not_found")
     public = used_public_ips(load_recorded(session, ctx), net)
-    alloc = network_allocation(net, load_used_ips(session, net.id) | set(public))
+    alloc = network_allocation(
+        net, load_used_ips(session, net.id) | set(public), answered_ips(session, ctx, [net]).get(net.id),
+    )
     ip = alloc.first_free()
     if ip is None:
         raise api_error("network_full")

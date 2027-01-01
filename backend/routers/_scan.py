@@ -241,6 +241,15 @@ def load_scans(session: Session, networks: Iterable[Network]) -> dict[UUID, tupl
     }
 
 
+def answered_ips(session: Session, ctx: RequestContext, networks: list[Network]) -> dict[UUID, set[str]]:
+    """The addresses that answered each network's last scan: what `next-ip`
+    offers last. None of them for a token that can't read what the scans find:
+    the address it is given would tell."""
+    if ctx.limits is not None and not ctx.limits.has("scans.findings"):
+        return {}
+    return {network_id: {a.ip for a in seen} for network_id, (_, seen) in load_scans(session, networks).items()}
+
+
 def _targets(network: Network, scan: NetworkScan) -> list[IPv4Address]:
     """The addresses that were asked, of those the network has now. None when
     it was given a larger subnet than any scan is of."""
