@@ -13,7 +13,6 @@ import {
   PathStepInput,
 } from "@/api/schemas";
 import { APPLIANCES_OVERVIEW_KEY, linkPort, listAppliancesOverview, updateAppliance } from "@/api/endpoints/appliances";
-import { invalidateWiring } from "@/components/bonds/wiring";
 import { AppliancePortPicker, HostInterfacePicker, useInterfaceWhere } from "@/components/common/CableEndPicker";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
