@@ -25,6 +25,7 @@ import { cabledPortName } from "@/lib/ports";
 import { useVmBridges } from "@/lib/useVmBridges";
 import { hides } from "@/lib/hidden";
 import { HiddenEnd } from "@/components/common/HiddenEnd";
+import { PathInline } from "@/components/inLine/parts";
 import { useHostHref } from "./HostBits";
 
 /** Site id → its name, for the network's site link. */
@@ -250,11 +251,17 @@ export function BondBridgeCell({ iface, ctx }: { iface: HostOverviewInterface; c
  *  front-panel colours (appliance orange, host green), as `PeerLink`. */
 export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
   const end = <ConnectionEnd iface={iface} ctx={ctx} />;
-  if (!iface.poe_needed) return end;
-  return (
+  const far = !iface.poe_needed ? end : (
     <span className="inline-flex min-w-0 max-w-full items-center gap-2">
       {end}
       <PoeChip need={iface.poe_needed} state={iface.poe_in} />
+    </span>
+  );
+  if (!iface.path.length) return far;
+  return (
+    <span className="inline-flex min-w-0 max-w-full flex-col gap-0.5">
+      {far}
+      <PathInline path={iface.path} />
     </span>
   );
 }

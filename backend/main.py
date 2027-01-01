@@ -40,6 +40,7 @@ from routers import (
     clusters,
     counts,
     host_links,
+    in_line_devices,
     host_overview,
     inventory,
     hosts,
@@ -325,7 +326,8 @@ _OPENAPI_TAGS = [
     {"name": "vips", "description": "Floating addresses (CARP / VRRP / keepalived) shared by several hosts."},
     {"name": "clusters", "description": "What a group of hosts runs (k8s, Proxmox VE, …)."},
     {"name": "labels", "description": "Free tags on hosts; also select hosts for the inventory exports."},
-    {"name": "appliances", "description": "Switches, routers, APs, patch panels: ports, front panel, cables."},
+    {"name": "appliances", "description": "Switches, routers, APs: ports, front panel, cables."},
+    {"name": "in-line-devices", "description": "Patch panels, wall sockets, PoE injectors, surge protectors, modems, ONTs: what a cable or an Internet line passes through."},
     {"name": "wifis", "description": "SSIDs, the networks they carry and the APs that broadcast them."},
     {"name": "site-vpns", "description": "Site-to-site tunnels."},
     {"name": "overlays", "description": "Mesh / hub-and-spoke overlay networks (filled by integrations): members and routes."},
@@ -1148,6 +1150,7 @@ app.include_router(counts.router)
 app.include_router(search.router)
 app.include_router(search_choices.router)
 app.include_router(host_links.router)
+app.include_router(in_line_devices.router)
 # host_overview must precede /api/hosts/{host_id}: that route is UUID-typed
 # and would answer 422 for the literal "overview".
 app.include_router(host_overview.router)

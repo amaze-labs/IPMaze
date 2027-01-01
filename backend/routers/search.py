@@ -37,7 +37,7 @@ from sqlmodel import Session, func, select
 from db_types import folded, ids_in, position_of
 from dependencies import RequestContext, get_context, get_session
 from models import (
-    NETWORK_KIND_MESH, ApplianceAddress, AppliancePort, Cluster, Host, HostLabel, HostParent, Interface, Label,
+    NETWORK_KIND_MESH, ApplianceAddress, AppliancePort, Cluster, Host, HostLabel, HostParent, InLineDevice, Interface, Label,
     Network, NetworkAppliance, Overlay, PublicAddress, Site, Uplink, Vip, Wifi,
 )
 from routers._appliance_addresses import load_appliance_addresses
@@ -50,9 +50,10 @@ from routers._scope import scope_list
 
 router = APIRouter()
 
-Kind = Literal["site", "network", "host", "appliance", "vip", "cluster", "wifi", "label"]
-KINDS: tuple[Kind, ...] = ("site", "network", "host", "appliance", "vip", "cluster", "wifi", "label")
+Kind = Literal["site", "network", "host", "appliance", "vip", "cluster", "wifi", "label", "in-line-device"]
+KINDS: tuple[Kind, ...] = ("site", "network", "host", "appliance", "vip", "cluster", "wifi", "label", "in-line-device")
 ApplianceKind = Literal["router", "switch", "ap", "vnet", "igw", "natgw", "vpngw", "lb"]
+InLineKind = Literal["patch_panel", "wall_socket", "poe_injector", "surge_protector", "modem", "ont"]
 
 Q_MAX = 200
 LIMIT_DEFAULT = 8
@@ -90,7 +91,7 @@ class SearchHit(BaseModel):
     has nothing to say is left out.
 
     `name`: a network's subnet, a host's or a VIP's hostname, a Wi-Fi's SSID.
-    `type`: a host's or an appliance's kind. `address`: the one that matched,
+    `type`: a host's, an appliance's or an in-line device's kind. `address`: the one that matched,
     else the record's first. `mac` and `interface`: a host found by a whole
     MAC, and the interface that has it.
 
@@ -159,9 +160,13 @@ def prefixes(address: str) -> list[str]:
 
 
 class _Search:
-    def __init__(self, session: Session, ctx: RequestContext, q: str, limit: int, appliance_kinds: list[str]):
+    def __init__(
+        self, session: Session, ctx: RequestContext, q: str, limit: int,
+        appliance_kinds: list[str], in_line_kinds: list[str],
+    ):
         self.session, self.ctx, self.limit = session, ctx, limit
         self.appliance_kinds = sorted(set(appliance_kinds))
+        self.in_line_kinds = sorted(set(in_line_kinds))
         self.text = q.lower()
         self.address = typed_address(q)
         self.mac = typed_mac(q)
@@ -624,6 +629,27 @@ class _Search:
     def cluster(self) -> list[SearchHit]:
         return self._named("cluster", Cluster)
 
+    def in_line_device(self) -> list[SearchHit]:
+        d = InLineDevice
+
+        def reasons():
+            yield self._mine(self._says(d.id, d.name), d)
+            yield self._mine(self._about(d.id, d.description), d)
+            yield self._mine(self._about(d.id, d.model), d)
+            yield self._mine(self._about(d.id, Site.name).join(Site, Site.id == d.site_id), d)
+            if self.in_line_kinds:
+                yield self._mine(
+                    select(d.id.label("id"), literal(CONTAINS, Integer).label("rank"))
+                    .where(d.kind.in_(self.in_line_kinds)), d,
+                )
+
+        rows = self._page(d, d.name, reasons)
+        sites = self._rows(Site, {x.site_id for x in rows.values() if not x.model}) if rows else {}
+        return [SearchHit(
+            kind="in-line-device", id=x.id, name=x.name, type=x.kind, model=x.model or None,
+            site=sites[x.site_id].name if x.site_id in sites else None,
+        ) for x in rows.values()]
+
     def label(self) -> list[SearchHit]:
         return self._named("label", Label)
 
@@ -654,6 +680,7 @@ def search_records(
     q: Annotated[str, Query(max_length=Q_MAX)] = "",
     kinds: Annotated[Optional[list[Kind]], Query(max_length=len(KINDS))] = None,
     appliance_kinds: Annotated[Optional[list[ApplianceKind]], Query(max_length=20)] = None,
+    in_line_kinds: Annotated[Optional[list[InLineKind]], Query(max_length=20)] = None,
     limit: Annotated[int, Query(ge=1, le=LIMIT_MAX)] = LIMIT_DEFAULT,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
@@ -667,15 +694,16 @@ def search_records(
     fewer. No text = the first of each kind by name.
 
     `appliance_kinds` are kinds of appliance the text names in the caller's
-    language ("switch", "Router"): all of theirs are hits too.
+    language ("switch", "Router"): all of theirs are hits too. `in_line_kinds`
+    are the same for the in-line devices ("patch panel").
 
     The documentation pages are not searched here: their text is Markdown and
     a search reads it without the marks. `GET /api/pages` has them."""
     q = q.strip()
     if "\0" in q:  # no stored text has one, and PostgreSQL can't be asked
         return SearchAnswer(hits=[])
-    asked = _Search(session, ctx, q, limit, appliance_kinds or [])
+    asked = _Search(session, ctx, q, limit, appliance_kinds or [], in_line_kinds or [])
     return SearchAnswer(
         address=asked.address,
-        hits=[hit for kind in KINDS if kinds is None or kind in kinds for hit in getattr(asked, kind)()],
+        hits=[hit for kind in KINDS if kinds is None or kind in kinds for hit in getattr(asked, kind.replace("-", "_"))()],
     )

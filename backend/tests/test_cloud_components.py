@@ -484,7 +484,7 @@ def test_the_appliance_overview(api, cloud):
     row, = vpn["public_addresses"]
     assert row["address"] == VPN_IP and row["holder"] == {
         "kind": "appliance", "id": vpn["id"], "name": "vpn-main", "label": None, "ip": None, "host_id": None,
-        "appliance_id": vpn["id"], "appliance_name": "vpn-main", "port_id": None, "printed_number": None,
+        "appliance_id": vpn["id"], "appliance_name": "vpn-main", "port_id": None, "printed_number": None, "number_prefix": None,
         "unnumbered_index": None, "media": None, "site_id": cloud["site"]["id"], "site_name": "cloud-a",
     }
 

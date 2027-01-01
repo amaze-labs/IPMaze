@@ -23,9 +23,9 @@ const reversed = Object.fromEntries(Object.entries(lists).map(([name, rows]) => 
 const failures = [];
 try {
   const { searchLists } = await vite.ssrLoadModule("@/lib/search.ts");
-  for (const { q, applianceKinds, ...expected } of cases) {
+  for (const { q, applianceKinds, inLineKinds, ...expected } of cases) {
     for (const given of [lists, reversed]) {
-      const found = JSON.parse(JSON.stringify(searchLists(q, given, applianceKinds)));
+      const found = JSON.parse(JSON.stringify(searchLists(q, given, applianceKinds, inLineKinds)));
       if (!isDeepStrictEqual(found, expected)) failures.push({ q, found, expected });
     }
   }

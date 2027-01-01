@@ -117,7 +117,9 @@
       "linkLag": "機器 ⇄ 機器、LAG"
     },
     "airUplink": "無線アップリンク → {{name}}",
-    "airLabel": "{{a}} → {{b}}、無線"
+    "airLabel": "{{a}} → {{b}}、無線",
+    "patchPanel": "パッチパネル · {{used}}/{{total}} 使用中",
+    "through": "{{path}} 経由"
   },
   "logical": {
     "gw": "GW {{gw}}",

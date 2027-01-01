@@ -1,7 +1,7 @@
 // PoE in words (#583). What a port supplies and what a device needs are
 // recorded; whether one is enough for the other comes from the backend
 // (`poe_out` / `poe_in` on the read models, `routers/_poe.py`), never here.
-import type { ApplianceKind, ApplianceOverview, OverviewPort, PoeNeed, PoeStandard } from "@/api/schemas";
+import type { ApplianceKind, ApplianceOverview, OverviewPort, PoeInjector, PoeNeed, PoeStandard } from "@/api/schemas";
 import i18n, { locale } from "@/i18n";
 import { isIntrinsicUplink } from "@/lib/ports";
 
@@ -54,3 +54,10 @@ export function poeShort(need: PoeNeed, have: PoeNeed): { need: string; have: st
     ? { need: STANDARD[need as Ranked].ieee, have: STANDARD[have as Ranked].ieee }
     : { need: n, have: h };
 }
+
+/** What supplies a device is not enough: the injector on its cable (#749),
+ *  else the port at the far end. */
+export const shortFrom = (need: PoeNeed, injector: PoeInjector | null | undefined, port: PoeStandard | null | undefined) =>
+  injector
+    ? i18n.t("common:poe.shortInjector", { name: injector.name, ...poeShort(need, injector.poe_standard ?? "unknown") })
+    : i18n.t("common:poe.shortThere", poeShort(need, port ?? "unknown"));

@@ -35,7 +35,7 @@ from routers._public_addresses import Recorded, Subnets, address_sort_key, load_
 from routers._scope import scope_list
 
 _NO_PORT = dict.fromkeys(
-    ("appliance_id", "appliance_name", "port_id", "printed_number", "unnumbered_index", "media")
+    ("appliance_id", "appliance_name", "port_id", "printed_number", "number_prefix", "unnumbered_index", "media")
 )
 
 # Not reachable from the Internet: LANs, the carrier's NAT, link-local, loopback.
@@ -62,6 +62,7 @@ class PublicAddressHolder(BaseModel):
     appliance_name: Optional[str]
     port_id: Optional[UUID]
     printed_number: Optional[int]
+    number_prefix: Optional[str]
     unnumbered_index: Optional[int]
     media: Optional[str]
     site_id: Optional[UUID]
@@ -310,6 +311,7 @@ class PublicAddressLists:
                 out[p.id] = PublicAddressHolder(
                     kind="port", id=p.id, name=a.name, label=p.label, ip=None, host_id=None,
                     appliance_id=a.id, appliance_name=a.name, port_id=p.id, printed_number=p.printed_number,
+                    number_prefix=p.number_prefix,
                     unnumbered_index=rank.get(p.id), media=p.media, **site_of(a.site_id),
                 )
         if appliance_ids:

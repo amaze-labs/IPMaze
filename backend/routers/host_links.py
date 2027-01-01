@@ -22,7 +22,7 @@ from api_errors import api_error
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
-from db_lock import lock_rows
+from db_lock import hold_and_refresh, lock_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     ApplianceLink,
@@ -35,8 +35,11 @@ from models import (
     InterfaceBridge,
     InterfaceBridgeCreate,
     InterfaceBridgeRead,
+    PathRead,
+    PathWrite,
 )
 from routers._iface_wifi import interface_on_wifi
+from routers._in_line import cable_of_interface, load_path, read_path, set_path
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["host-links"])
@@ -94,7 +97,9 @@ def create_host_link(
     ctx: RequestContext = Depends(get_context),
 ):
     """Cable the path interface directly to another host interface. Each
-    endpoint is cabled at most once (across appliance_link and host_link)."""
+    endpoint is cabled at most once (across appliance_link and host_link).
+    `path`: the in-line devices the cable passes through (#749), in order from
+    this interface outwards."""
     require_write(ctx)
     iface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
     peer = scoped_get(
@@ -125,9 +130,33 @@ def create_host_link(
         **owner_fields(ctx),
     )
     session.add(link)
+    if payload.path:
+        set_path(session, ctx, link, payload.path, turned=a_id != iface.id)
     session.commit()
     session.refresh(link)
     return link
+
+
+@router.put("/api/interfaces/{interface_id}/link/path", response_model=PathRead, tags=["host-links"])
+def set_interface_link_path(
+    interface_id: UUID,
+    payload: PathWrite,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Replace what the cable in this interface passes through (#749), in order
+    from this interface outwards; an empty list is no path. Either kind of
+    cable: to another interface or to an appliance's port."""
+    require_write(ctx)
+    interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+    found = cable_of_interface(session, ctx, interface.id)
+    if found is None:
+        raise api_error("interface_not_cabled")
+    cable, turned = found
+    hold_and_refresh(session, cable)
+    set_path(session, ctx, cable, payload.path, turned=turned)
+    session.commit()
+    return PathRead(path=read_path(load_path(session, cable, turned=turned)))
 
 
 @router.delete(

@@ -24,6 +24,7 @@ import { listClusters } from "@/api/endpoints/clusters";
 import { getCounts } from "@/api/endpoints/counts";
 import { listHostLinks, listInterfaceBridges } from "@/api/endpoints/hostLinks";
 import { listHosts, listHostsOverview } from "@/api/endpoints/hosts";
+import { listInLineOverview } from "@/api/endpoints/inLineDevices";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listLabels } from "@/api/endpoints/labels";
 import { listNetworkAddresses, listNetworks, listNetworkUsage } from "@/api/endpoints/networks";
@@ -111,6 +112,7 @@ async function prefetchWorkspace(scope: string | null, limited: boolean, passwor
     withRows(listHostsOverview, (rows) => rows.map((h) => ({ path: `/api/hosts/overview?host_id=${h.id}`, body: [h] }))),
     withRows(listSitesOverview, (rows) => rows.map((s) => ({ path: `/api/sites/overview?site_id=${s.site_id}`, body: [s] }))),
     withRows(listAppliancesOverview, (rows) => rows.map((a) => ({ path: `/api/appliances/overview?appliance_id=${a.id}`, body: [a] }))),
+    withRows(listInLineOverview, (rows) => rows.map((d) => ({ path: `/api/in-line-devices/overview?device_id=${d.id}`, body: [d] }))),
     withRows(listWifisOverview, (rows) => rows.map((w) => ({ path: `/api/wifis/overview?wifi_id=${w.wifi_id}`, body: [w] }))),
     withRows(listAppliances, (rows) => [{ path: `/api/appliances?kind=vnet`, body: rows.filter((a) => a.kind === "vnet") }]),
     // A site's tunnels are the ones with an end there.

@@ -3,7 +3,7 @@
  * for the global search (`search.ts`) alike. The match itself is
  * `textMatch.ts`. Pure: no React, no I/O.
  */
-import type { ApplianceOverview, HostOverview } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, InLineOverview } from "@/api/schemas";
 import { askedFor, rankOf, type Texts } from "@/lib/textMatch";
 
 export interface SearchFields {
@@ -30,4 +30,9 @@ export const applianceAddresses = (a: ApplianceOverview): string[] =>
 export const applianceSearchFields = (a: ApplianceOverview, siteName: string | undefined): SearchFields => ({
   says: [a.name, ...applianceAddresses(a), a.management_mac, ...a.ports.map((p) => p.mac)],
   about: [a.description, a.model, siteName],
+});
+
+export const inLineSearchFields = (d: InLineOverview, siteName: string | undefined): SearchFields => ({
+  says: [d.name],
+  about: [d.model, d.description, siteName],
 });

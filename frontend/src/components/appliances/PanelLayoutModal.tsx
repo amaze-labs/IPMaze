@@ -26,12 +26,14 @@ import { SelectInput, SelectItem, TextInput, ToggleSwitch } from "@/components/u
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { numberRanges, peerLabel, peerHidden } from "@/lib/appliances";
 import {
+  carryOn,
   draftFromSaved,
   holeNumber,
   insertSlot,
   moveStep,
   numberingOf,
   planDraft,
+  prefixOfBlock,
   printedProblem,
   regroup,
   removePlace,
@@ -39,7 +41,9 @@ import {
   restoreHole,
   setCount,
   setNumbering,
+  setPrefix,
   splitBlock,
+  startWith,
   swapSlots,
   unnumberedIndexes,
   type Defaults,
@@ -59,6 +63,8 @@ import { useMoreToTheRight } from "@/lib/useMoreToTheRight";
 
 const BLANK: Defaults = { speed: "", media: "", poe: false, poe_standard: null };
 const PRINTED_MAX = 65535;
+/** The backend's `PORT_PREFIX_MAX`. */
+const PREFIX_MAX = 32;
 
 type Seed = Pick<OverviewPort, "role" | "speed" | "media" | "poe" | "poe_standard">;
 
@@ -75,6 +81,39 @@ function commonDefaults(ports: Seed[]): Defaults | null {
   if (!best) return null;
   const [speed, media, poe, poe_standard] = JSON.parse(best) as [string, string, boolean, Defaults["poe_standard"]];
   return { speed, media, poe, poe_standard };
+}
+
+/** What goes before a block's numbers (#636), live. Null = its ports don't
+ *  agree: empty until something is typed, which then goes to all of them. */
+function PrefixField({
+  value,
+  onCommit,
+  placeholder,
+  "aria-label": ariaLabel,
+}: {
+  value: string | null;
+  onCommit: (prefix: string) => void;
+  placeholder: string;
+  "aria-label": string;
+}) {
+  const [text, setText] = useState(value ?? "");
+  useEffect(() => setText((now) => (now.trim() === (value ?? "") ? now : (value ?? ""))), [value]);
+  return (
+    <TextInput
+      aria-label={ariaLabel}
+      size="sm"
+      value={text}
+      maxLength={PREFIX_MAX}
+      placeholder={placeholder}
+      autoComplete="off"
+      spellCheck="false"
+      onValueChange={(v) => {
+        setText(v);
+        if (v.trim() !== value) onCommit(v.trim());
+      }}
+      className="w-[76px] font-mono"
+    />
+  );
 }
 
 const printedOf = (s: Slot) => (s.kind === "hole" ? null : s.printed);
@@ -188,11 +227,12 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
 
   // A port the draft creates, as the preview draws it: with the defaults of
   // the block that creates it, so a block set to SFP+ is drawn as cages.
-  const virtual = (id: string, number: number, printed: number | null, d: Defaults): OverviewPort => ({
+  const virtual = (id: string, number: number, printed: number | null, prefix: string, d: Defaults): OverviewPort => ({
     id,
     appliance_id: a.id,
     number,
     printed_number: printed,
+    number_prefix: prefix,
     label: null,
     speed: (d.speed || null) as PortSpeed | null,
     media: (d.media || null) as PortMedia | null,
@@ -205,6 +245,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     created_at: "",
     updated_at: "",
     peer: null,
+    path: [],
   });
 
   // The ports as the save leaves them: each at its place with its slot's
@@ -216,8 +257,8 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
       for (const s of b.slots) {
         if (s.kind === "port") {
           const p = byId.get(s.id);
-          if (p) out.push({ ...p, number: plan.places.get(s.id)!, printed_number: s.printed });
-        } else if (s.kind === "new") out.push(virtual(s.key, plan.places.get(s.key)!, s.printed, b.defaults));
+          if (p) out.push({ ...p, number: plan.places.get(s.id)!, printed_number: s.printed, number_prefix: s.prefix });
+        } else if (s.kind === "new") out.push(virtual(s.key, plan.places.get(s.key)!, s.printed, s.prefix, b.defaults));
       }
     }
     const rank = unnumberedIndexes(out, a.kind);
@@ -269,6 +310,10 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     const r = holeAt(place);
     return r ? holeNumber(draft[r.block], r.index) : null;
   };
+  const holeName = (r: SlotRef) => {
+    const n = holeNumber(draft[r.block], r.index);
+    return n === null ? null : `${prefixOfBlock(draft[r.block]) ?? ""}${n}`;
+  };
 
   /** A new draft. Its preset no longer applies, and an empty place's
    *  selection is dropped (unless given), since its slot may have moved. */
@@ -295,7 +340,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     const holder = new Map<Slot, DraftBlock>();
     const slots: Slot[] = [];
     if (empty) {
-      for (let i = 0; i < (countOk ? countN : 0); i++) slots.push({ kind: "new", key: newKey(), printed: i + 1 });
+      for (let i = 0; i < (countOk ? countN : 0); i++) slots.push({ kind: "new", key: newKey(), printed: i + 1, prefix: "" });
     } else {
       for (const b of draft)
         for (const s of b.slots)
@@ -367,8 +412,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     const b = draft[i];
     const first = b.slots.findIndex((s) => printedOf(s) !== null);
     if (first >= 0) return Math.max(0, printedOf(b.slots[first])! - first);
-    const others = draft.flatMap((x, k) => (k === i ? [] : x.slots.map(printedOf).filter((n): n is number => n !== null)));
-    return others.length ? Math.max(...others) + 1 : 1;
+    return startWith(draft, i, "");
   };
   const fromMax = (b: DraftBlock) => PRINTED_MAX - (b.slots.length - 1);
 
@@ -376,15 +420,10 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     const prev = draft[draft.length - 1];
     const size = a.kind === "ap" ? 4 : 8;
     // The numbering carries on from the block before; nothing before, from 1.
-    let start: number | null = 1;
-    if (prev) {
-      const num = numberingOf(prev);
-      const printed = prev.slots.map(printedOf).filter((n): n is number => n !== null);
-      start = num.kind === "none" ? null : num.kind === "from" ? num.n + prev.slots.length : Math.max(...printed) + 1;
-    }
-    if (start !== null && start + size - 1 > PRINTED_MAX) start = null;
+    let next = prev ? carryOn(prev) : { n: 1, prefix: "" };
+    if (next && next.n + size - 1 > PRINTED_MAX) next = null;
     const b: DraftBlock = {
-      slots: Array.from({ length: size }, (_, i) => ({ kind: "new" as const, key: newKey(), printed: start === null ? null : start + i })),
+      slots: Array.from({ length: size }, (_, i) => ({ kind: "new" as const, key: newKey(), printed: next && next.n + i, prefix: next?.prefix ?? "" })),
       rows: twoRowPanel ? 2 : 1,
       order: "columns",
       align: null,
@@ -481,7 +520,8 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                           return n === null ? null : String(n);
                         }}
                         holeAriaLabel={(place) => {
-                          const n = holeNumberAt(place);
+                          const r = holeAt(place);
+                          const n = r && holeName(r);
                           return n === null ? t("panel.aria.holeUnnumbered") : t("panel.aria.hole", { n });
                         }}
                         onDrop={(fromId, drop) => {
@@ -545,7 +585,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                   })()}
                 {selectedHole &&
                   (() => {
-                    const n = holeNumber(draft[selectedHole.block], selectedHole.index);
+                    const n = holeName(selectedHole);
                     return (
                       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-content2/60 px-3 py-2 text-xs">
                         <span className="font-medium">
@@ -637,6 +677,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                     const single = b.slots.length === 1;
                     const holes = b.slots.filter((s) => s.kind === "hole").length;
                     const numbering = numberingOf(b);
+                    const prefix = prefixOfBlock(b);
                     const adds = b.slots.filter(isNew);
                     const addsNumbered = adds.map((s) => s.printed).filter((x): x is number => x !== null);
                     const setDefaults = (d: Partial<Defaults>) => patch(i, { defaults: { ...b.defaults, ...d } });
@@ -652,7 +693,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                         key={i}
                         onFocusCapture={() => setActive(i)}
                         className={cn(
-                          "flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-foreground/[0.06] px-3.5 py-2.5 text-[12.5px] first:border-t-0",
+                          "flex flex-wrap items-center gap-x-2.5 gap-y-2 border-t border-foreground/[0.06] px-2.5 py-2.5 text-[12.5px] sm:px-3.5 first:border-t-0",
                           active === i && "bg-primary/[0.06]"
                         )}
                       >
@@ -672,7 +713,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                           </span>
                         </span>
                         {/* What the device prints: From N, None, or each port its own. */}
-                        <span className="flex items-center gap-1.5">
+                        <span className="flex flex-wrap items-center gap-1.5">
                           <span className="text-default-500">{t("layout.block.numbersCaption")}</span>
                           <SelectInput
                             aria-label={t("layout.block.numbers", { n })}
@@ -681,7 +722,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                             onChange={(k) => {
                               if (k === "none") change(replaceAt(i, setNumbering(b, { kind: "none" })));
                               else if (k === "from")
-                                change(replaceAt(i, setNumbering(b, { kind: "from", n: Math.min(fromStart(i), fromMax(b)) })));
+                                change(replaceAt(i, setNumbering(b, { kind: "from", n: Math.min(fromStart(i), fromMax(b)), prefix: prefix ?? "" })));
                             }}
                             className="w-[112px]"
                           >
@@ -691,6 +732,14 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                               <SelectItem id="custom" textValue={t("layout.block.numbersCustom")} isDisabled />
                             ) : null}
                           </SelectInput>
+                          {numbering.kind !== "none" && (
+                            <PrefixField
+                              aria-label={t("layout.block.prefix", { n })}
+                              placeholder={t("layout.block.prefixPlaceholder")}
+                              value={prefix}
+                              onCommit={(x) => change(setPrefix(draft, i, x))}
+                            />
+                          )}
                           {numbering.kind === "from" && (
                             <WholeNumberField
                               aria-label={t("layout.block.numbersStart", { n })}
@@ -698,7 +747,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                               min={0}
                               max={fromMax(b)}
                               live
-                              onCommit={(start) => change(replaceAt(i, setNumbering(b, { kind: "from", n: start })))}
+                              onCommit={(start) => change(replaceAt(i, setNumbering(b, { kind: "from", n: start, prefix: numbering.prefix })))}
                             />
                           )}
                         </span>
@@ -766,7 +815,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                                 <Trans
                                   t={t}
                                   i18nKey="layout.block.newRanges"
-                                  values={{ ranges: numberRanges(addsNumbered) }}
+                                  values={{ ranges: numberRanges(addsNumbered, prefix ?? "") }}
                                   components={{ mono: <span className="font-mono" /> }}
                                 />
                               ) : (
@@ -828,7 +877,10 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                   })}
                   {draft.length === 0 && <li className="px-3.5 py-3 text-[13px] text-default-400">{t("layout.noBlock")}</li>}
                 </ol>
-                <p className="mt-2 text-xs text-default-400">{t("layout.help")}</p>
+                <p className="mt-2 text-xs text-default-400">
+                  {t("layout.help")}{" "}
+                  <Trans t={t} i18nKey="layout.helpPrefix" components={{ mono: <span className="font-mono" /> }} />
+                </p>
               </section>
             </ModalBody>
             <ModalFooter>

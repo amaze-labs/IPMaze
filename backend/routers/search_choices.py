@@ -63,6 +63,7 @@ class ChoicePort(BaseModel):
     number: int
     label: Optional[str] = None
     printed_number: Optional[int] = None
+    number_prefix: Optional[str] = None
     media: Optional[str] = None
     unnumbered_index: Optional[int] = None
 
@@ -146,7 +147,7 @@ Found = list[tuple[ChoiceKind, list[UUID]]]
 
 class _Choices(_Search):
     def __init__(self, session: Session, ctx: RequestContext, q: str, limit: int, about: _Context, everything: bool):
-        super().__init__(session, ctx, q, limit, [])
+        super().__init__(session, ctx, q, limit, [], [])
         self.about, self.everything = about, everything
         self.words = [w for w in re.split(r"[\s·]+", self.text) if w]
         # The types of the end asked about: one, or a bond's members' in order.
@@ -421,7 +422,8 @@ class _Choices(_Search):
         components = self._ids(self._appliances().where(a.kind.in_(CLOUD_ADDRESS_KINDS), *near))
 
         stmt, rank = self._typed(
-            self._mine(select(p.id), p).join(a, a.id == p.appliance_id).where(*near), [folded(a.name), folded(p.label)],
+            self._mine(select(p.id), p).join(a, a.id == p.appliance_id).where(*near),
+            [folded(a.name), folded(p.label), folded(p.number_prefix + cast(p.printed_number, String))],
             [literal("port ") + cast(p.printed_number, String), func.lower(p.media), func.lower(p.role)],
         )
         if not whole:
@@ -571,8 +573,8 @@ class _Choices(_Search):
     @staticmethod
     def _port(p: AppliancePort, ranks: dict[UUID, int]) -> ChoicePort:
         return ChoicePort(
-            number=p.number, label=p.label, printed_number=p.printed_number, media=p.media,
-            unnumbered_index=ranks.get(p.id),
+            number=p.number, label=p.label, printed_number=p.printed_number, number_prefix=p.number_prefix or None,
+            media=p.media, unnumbered_index=ranks.get(p.id),
         )
 
     def _port_rows(self, ids: list[UUID]) -> dict[UUID, Choice]:

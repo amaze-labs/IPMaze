@@ -128,7 +128,9 @@
       "linkLag": "equipamento ⇄ equipamento, LAG"
     },
     "airUplink": "uplink por rádio → {{name}}",
-    "airLabel": "{{a}} → {{b}}, por rádio"
+    "airLabel": "{{a}} → {{b}}, por rádio",
+    "patchPanel": "Patch panel · {{used}} de {{total}} em uso",
+    "through": "por {{path}}"
   },
   "logical": {
     "gw": "gw {{gw}}",

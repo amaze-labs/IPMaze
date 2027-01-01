@@ -419,6 +419,9 @@ NOT_BOOL = BeforeValidator(_refuse_bool)
 Int = Annotated[int, NOT_BOOL]
 Float = Annotated[float, NOT_BOOL]
 PortNumber = Annotated[int, PydanticField(ge=0, le=65535), NOT_BOOL]
+# "GigabitEthernet1/0/" and the like fit.
+PORT_PREFIX_MAX = 32
+PortPrefix = Annotated[str, PydanticField(max_length=PORT_PREFIX_MAX), AfterValidator(str.strip)]
 
 
 class _OneOf(SchemaDoc):
@@ -3721,8 +3724,18 @@ class AppliancePortBase(SQLModel):
         default=None,
         description=(
             "The number printed next to the socket on the device; null = none. Unique per "
-            "appliance among numbered ports. Not the place: see `number`. Omitted on create, "
-            "it is `number` when no other port of the appliance prints it, else none."
+            "appliance and `number_prefix` among numbered ports. Not the place: see `number`. Omitted "
+            "on create, it is `number` when no other port with that prefix prints it, else none."
+        ),
+    )
+    # #636: '' and not NULL for none, so two ports without one still collide
+    # on their number.
+    number_prefix: PortPrefix = Field(
+        default="",
+        max_length=PORT_PREFIX_MAX,
+        description=(
+            "What goes before the printed number, for a device that counts each group of ports on its "
+            "own: `1/2/` and 1 make `1/2/1`. Empty = none, and always empty without a `printed_number`."
         ),
     )
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
@@ -3757,7 +3770,7 @@ class AppliancePort(AppliancePortBase, table=True):
         # NULLs never collide (SQLite and PostgreSQL alike): only numbered
         # ports are unique (#519).
         UniqueConstraint(
-            "appliance_id", "printed_number", name="uq_port_appliance_printed_number"
+            "appliance_id", "number_prefix", "printed_number", name="uq_port_appliance_printed_number"
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -3829,13 +3842,15 @@ class AppliancePortRead(AppliancePortBase):
 
 
 class AppliancePortUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"number", "poe", "role"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"number", "number_prefix", "poe", "role"})
     # The create's bounds (#431): a number outside them was stored, and the
     # appliance could no longer be read (AppliancePortRead refused it).
     number: Optional[PortNumber] = None
     # Null = no printed number (#519). A `number` change without it carries
     # the printed number along while the two were equal.
     printed_number: Optional[PortNumber] = None
+    # Omit to leave as is, "" = none (#636). It goes with the printed number.
+    number_prefix: Optional[PortPrefix] = None
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)
@@ -4037,6 +4052,173 @@ class ApplianceWifi(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
+# ---- In-line devices: what a cable or an Internet line passes through (#749) ----
+
+# CLOSED sets: the rules and the drawing branch on the kind.
+ALLOWED_IN_LINE_KINDS = ("patch_panel", "wall_socket", "poe_injector", "surge_protector", "modem", "ont")
+# What ends the provider's side stands on a line; what an injector on a line
+# would power isn't recorded, so it stands on a cable.
+LINE_ONLY_KINDS = {"modem", "ont"}
+CABLE_ONLY_KINDS = {"poe_injector"}
+IN_LINE_POSITIONS_MAX = 144
+PATH_MAX = 16
+
+InLineKind = Annotated[str, _one_of(ALLOWED_IN_LINE_KINDS, "in_line_kind_invalid")]
+InLinePositions = Annotated[
+    Int, _within(1, IN_LINE_POSITIONS_MAX, "in_line_positions_out_of_range"),
+    SchemaDoc(description="How many cables can go through it."),
+]
+InLinePoe = Annotated[
+    str, _one_of(ALLOWED_POE_STANDARDS, "port_poe_standard_invalid"),
+    SchemaDoc(description="The PoE an injector supplies, as a port's `poe_standard`; another kind has none. "
+              "Null = not recorded."),
+]
+
+
+def _check_in_line_name(v: str) -> str:
+    v = v.strip()
+    if not v:
+        raise invalid("in_line_name_required")
+    return v
+
+
+InLineName = Annotated[str, AfterValidator(_check_in_line_name), SchemaDoc(pattern=r"\S")]
+
+
+def validate_in_line_poe(kind: str, poe_standard: Optional[str]) -> None:
+    if poe_standard is not None and kind != "poe_injector":
+        raise invalid("in_line_poe_injector_only")
+
+
+class InLineFields(SQLModel):
+    """What a device says of itself: all of it but where it is."""
+    kind: InLineKind = Field(max_length=16)
+    name: InLineName = Field(min_length=1, max_length=NAME_MAX)
+    model: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    positions: InLinePositions = Field(default=1)
+    poe_standard: Optional[InLinePoe] = Field(default=None, max_length=8)
+
+    @model_validator(mode="after")
+    def _validate_poe(self):
+        validate_in_line_poe(self.kind, self.poe_standard)
+        return self
+
+
+class InLineDeviceBase(InLineFields):
+    site_id: UUID = Field(foreign_key="site.id", index=True, ondelete="CASCADE")
+
+
+class InLineDevice(InLineDeviceBase, table=True):
+    """A patch panel, a wall socket, an injector… in the middle of a cable or
+    of a line. It is never an end: the cable still joins two devices, and
+    `InLineStep` says what it goes through. Rules: `routers/_in_line.py`."""
+    __tablename__ = "in_line_device"
+    __table_args__ = (
+        Index(
+            "uq_in_line_device_personal_name", "user_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
+        ),
+        Index(
+            "uq_in_line_device_tenant_name", "tenant_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+            postgresql_where=text("tenant_id IS NOT NULL"),
+        ),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: Optional[UUID] = Field(default=None, foreign_key="user.id", index=True, ondelete="CASCADE")
+    tenant_id: Optional[UUID] = Field(default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE")
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class InLineStep(SQLModel, table=True):
+    """One position of a device, taken by one cable or line: the key is what
+    keeps a second one out. It goes with its cable and with its device."""
+    __tablename__ = "in_line_step"
+    __table_args__ = (
+        CheckConstraint(
+            "(CASE WHEN appliance_link_id IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN host_link_id IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN uplink_id IS NULL THEN 0 ELSE 1 END) = 1",
+            name="ck_in_line_step_one_cable",
+        ),
+    )
+    device_id: UUID = Field(foreign_key="in_line_device.id", primary_key=True, ondelete="CASCADE")
+    position: int = Field(primary_key=True)
+    appliance_link_id: Optional[UUID] = Field(
+        default=None, foreign_key="appliance_link.id", index=True, ondelete="CASCADE"
+    )
+    host_link_id: Optional[UUID] = Field(default=None, foreign_key="host_link.id", index=True, ondelete="CASCADE")
+    uplink_id: Optional[UUID] = Field(default=None, foreign_key="uplink.id", index=True, ondelete="CASCADE")
+    # The order along the cable, from the end its row starts at (`port_id`,
+    # `interface_a_id`), and along a line from our end towards the provider.
+    # A deleted device leaves a gap.
+    step: int
+
+
+class InLineDeviceCreate(InLineDeviceBase):
+    pass
+
+
+class InLineDeviceRead(InLineDeviceBase):
+    id: UUID
+    # The positions a cable or a line goes through, in order.
+    used: List[int]
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class InLineDeviceUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"kind", "name", "site_id", "positions"})
+    kind: Optional[InLineKind] = Field(default=None, max_length=16)
+    name: Optional[InLineName] = Field(default=None, min_length=1, max_length=NAME_MAX)
+    site_id: Optional[UUID] = None
+    model: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    positions: Optional[InLinePositions] = None
+    poe_standard: Optional[InLinePoe] = Field(default=None, max_length=8)
+
+
+class PathStepIn(BaseModel):
+    """One in-line device a cable passes through."""
+    device_id: UUID
+    position: Optional[Annotated[Int, _within(1, IN_LINE_POSITIONS_MAX, "in_line_positions_out_of_range")]] = (
+        PydanticField(default=None, description="Required on a device with more than one; not needed on the others.")
+    )
+
+
+PathIn = Annotated[List[PathStepIn], MaxLen(PATH_MAX)]
+_PATH_DOC = (
+    "What it passes through, in order from the end in the URL outwards. An empty list is no path."
+)
+
+
+class PathWrite(BaseModel):
+    path: PathIn = PydanticField(description=_PATH_DOC)
+
+
+class PathStep(BaseModel):
+    """A step as it is read, from the end that is read outwards. At a site this
+    access doesn't see (#742) every field is null."""
+    device_id: Optional[UUID]
+    name: Optional[str]
+    kind: Optional[str]
+    # Null on a device that has only one.
+    position: Optional[int]
+
+
+class PathRead(BaseModel):
+    path: List[PathStep]
+
+
 # ---- Appliance links (cabling) --------------------------------------
 
 class ApplianceLink(SQLModel, table=True):
@@ -4099,6 +4281,7 @@ class ApplianceLinkCreate(BaseModel):
     """`port_id` comes from the URL path; the body carries exactly one peer."""
     peer_port_id: Optional[UUID] = None
     peer_interface_id: Optional[UUID] = None
+    path: Optional[PathIn] = PydanticField(default=None, description=_PATH_DOC)
 
     @model_validator(mode="after")
     def _check_peer(self):
@@ -4161,6 +4344,7 @@ class HostLink(SQLModel, table=True):
 class HostLinkCreate(BaseModel):
     """`interface_id` comes from the URL path; the body carries the peer."""
     peer_interface_id: UUID
+    path: Optional[PathIn] = PydanticField(default=None, description=_PATH_DOC)
 
 
 class HostLinkRead(BaseModel):
@@ -4448,6 +4632,16 @@ class PanelPrintedNumber(BaseModel):
     the ports this save creates as well as the existing ones."""
     number: PortNumber
     printed_number: Optional[PortNumber]
+    number_prefix: Optional[PortPrefix] = PydanticField(
+        default=None,
+        description="What goes before the number (#636), \"\" = none. Omitted or null, the port keeps its own.",
+    )
+
+    @model_validator(mode="after")
+    def _prefix_needs_number(self):
+        if self.number_prefix and self.printed_number is None:
+            raise invalid("port_prefix_without_number")
+        return self
 
 
 class AppliancePanelUpdate(BaseModel):
@@ -4472,7 +4666,8 @@ class AppliancePanelUpdate(BaseModel):
     `printed_numbers` (#519) sets what the port at each listed final place
     prints, last. An unlisted port keeps its printed number; an unlisted
     port this save creates prints its place when no other port does, else
-    nothing. Two ports on one printed number is a 409."""
+    nothing. Two ports on one printed number with the same `number_prefix`
+    (#636) is a 409."""
     panel_layout: Optional[PanelLayout]
     port_defaults: Optional[AppliancePortDefaults] = None
     range_defaults: List[AppliancePortRangeDefaults] = Field(
@@ -5202,6 +5397,11 @@ class UplinkWrite(UplinkBase):
     # Before #610: the line's one address. Ignored next to the list; blank or
     # null changes nothing.
     public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = Field(default=None, max_length=SUBNET_MAX)
+    path: Optional[PathIn] = PydanticField(
+        default=None,
+        description="What the line passes through (#749), in order from this port or interface towards the "
+        "provider. Replaces the path; omitted or null keeps it, an empty list removes it.",
+    )
 
     @field_validator("public_address")
     @classmethod
@@ -5224,6 +5424,8 @@ class UplinkRead(UplinkBase):
     public_addresses: List[str] = Field(default_factory=list)
     # Deprecated (#610): the first of `public_addresses`.
     public_address: Optional[str] = None
+    # What it passes through (#749), from our end towards the provider.
+    path: List[PathStep] = Field(default_factory=list)
 
     id: UUID
     port_id: Optional[UUID]
@@ -5456,6 +5658,7 @@ OWNED_MODELS = (
     Uplink,
     PublicAddress,
     Page,
+    InLineDevice,
 )
 
 

@@ -14,6 +14,7 @@ import { CopyableValue } from "@/components/common/CopyableValue";
 import { PublicAddressDialog, type PublicAddressDraft } from "@/components/common/PublicAddressDialog";
 import { Section } from "@/components/common/Section";
 import { SetUpLineDialog, type Subscription } from "@/components/common/SetUpLineDialog";
+import { PathInline } from "@/components/inLine/parts";
 import { Button } from "@/components/ui/Button";
 import { locale } from "@/i18n";
 import { portTag } from "@/lib/ports";
@@ -143,7 +144,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
       </Link>
     );
     const port =
-      u.port_number === null ? "" : portTag({ number: u.port_number, label: u.port_label, printed_number: u.printed_number, media: u.port_media, unnumbered_index: u.unnumbered_index }, "WAN ");
+      u.port_number === null ? "" : portTag({ number: u.port_number, label: u.port_label, printed_number: u.printed_number, number_prefix: u.number_prefix, media: u.port_media, unnumbered_index: u.unnumbered_index }, "WAN ");
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
         <Icon size={14} className="shrink-0 text-default-400" aria-hidden />
@@ -153,6 +154,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
         </Chip>
         {u.carrier && <span className="text-default-500">{u.carrier}</span>}
         {speed && <span className="font-mono text-xs text-default-500 tabular-nums">{speed}</span>}
+        <PathInline path={u.path} />
         {empty && (
           <span className="text-xs text-default-400">
             {/* A line from before #610 (an offline copy) has its address and no rows. */}

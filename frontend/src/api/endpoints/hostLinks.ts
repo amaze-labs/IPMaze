@@ -5,6 +5,7 @@ import {
   HostLinkSchema,
   InterfaceBridge,
   InterfaceBridgeSchema,
+  PathStepInput,
 } from "@/api/schemas";
 
 // Host-to-host physical links (#74): a cable directly between two host
@@ -14,10 +15,11 @@ import {
 export async function linkInterface(
   interfaceId: string,
   peerInterfaceId: string,
+  path: PathStepInput[] = [],
 ): Promise<HostLink> {
   const data = await apiFetch<unknown>(`/api/interfaces/${interfaceId}/link`, {
     method: "POST",
-    json: { peer_interface_id: peerInterfaceId },
+    json: { peer_interface_id: peerInterfaceId, path },
   });
   return HostLinkSchema.parse(data);
 }

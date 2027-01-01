@@ -25,7 +25,7 @@ export const interfaceWhere = (c: Choice) =>
  *  place 0, whose role the row leaves out. */
 export const choicePortName = (port: NonNullable<Choice["port"]>, kind: string | undefined, opts?: { lower?: boolean }) =>
   portName(
-    { ...port, label: port.label ?? null, printed_number: port.printed_number ?? null, role: port.number === AP_UPLINK_PORT_NUMBER ? "uplink" : "access" },
+    { ...port, label: port.label ?? null, printed_number: port.printed_number ?? null, number_prefix: port.number_prefix ?? "", role: port.number === AP_UPLINK_PORT_NUMBER ? "uplink" : "access" },
     kind as ApplianceKind | undefined,
     opts,
   );

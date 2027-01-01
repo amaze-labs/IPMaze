@@ -18,6 +18,7 @@ import {
   PortMedia,
   PortRole,
   PortSpeed,
+  PathStepInput,
   Uplink,
   UplinkSchema,
   UplinkInput,
@@ -129,6 +130,8 @@ export interface AppliancePortInput {
   /** The number printed on the device; null = none. Omitted on create: the
    *  place, when no other port prints it. */
   printed_number?: number | null;
+  /** What goes before it (#636); "" = nothing. */
+  number_prefix?: string;
   label?: string | null;
   speed?: PortSpeed | null;
   media?: PortMedia | null;
@@ -223,6 +226,8 @@ export async function deletePortUplink(applianceId: string, portId: string, keep
 export interface ApplianceLinkInput {
   peer_port_id?: string | null;
   peer_interface_id?: string | null;
+  /** What it passes through (#749), from the port outwards. */
+  path?: PathStepInput[];
 }
 
 export async function linkPort(

@@ -41,6 +41,7 @@ def _models():
         "label_id": m.Label, "wifi_id": m.Wifi, "appliance_id": m.NetworkAppliance,
         "bond_id": m.Bond, "reservation_id": m.IpReservation, "vpn_id": m.SiteVpn,
         "overlay_id": m.Overlay, "address_id": m.PublicAddress, "page_id": m.Page,
+        "device_id": m.InLineDevice,
     }
     pairs = {
         ("appliance_id", "port_id"): (m.AppliancePort, "appliance_id", "id"),

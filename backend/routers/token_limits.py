@@ -18,6 +18,7 @@ from routers._public_addresses import uplink_reads
 from routers._scope import scope_list
 from routers.appliances import read_appliances
 from routers.hosts import read_hosts
+from routers.in_line_devices import read_in_line_devices
 from routers.interfaces import read_interfaces
 from routers.labels import read_labels
 from routers.networks import read_networks
@@ -120,6 +121,7 @@ _RECORDS: dict[str, tuple[Callable[[Session, RequestContext], list], str]] = {
     "appliances": (lambda s, c: read_appliances(session=s, ctx=c, external_source=None), "ApplianceRead"),
     "ports": (_ports, "AppliancePortRead"),
     "lines": (_lines, "UplinkRead"),
+    "in_line": (lambda s, c: read_in_line_devices(session=s, ctx=c), "InLineDeviceRead"),
     "wifis": (lambda s, c: read_wifis(session=s, ctx=c), "WifiRead"),
     "vips": (lambda s, c: read_vips(session=s, ctx=c, external_source=None), "VipRead"),
     "reservations": (lambda s, c: read_reservations(network_id=None, session=s, ctx=c), "IpReservationRead"),

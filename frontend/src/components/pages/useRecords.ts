@@ -5,6 +5,7 @@ import { Boxes, MapPin, Network, NotebookText, Server, Waypoints, Wifi, type Luc
 import { listAppliances } from "@/api/endpoints/appliances";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHostsOverview } from "@/api/endpoints/hosts";
+import { IN_LINE_OVERVIEW_KEY, listInLineOverview } from "@/api/endpoints/inLineDevices";
 import { listNetworks } from "@/api/endpoints/networks";
 import { namesOf, searchChoices } from "@/api/endpoints/search";
 import { listSites } from "@/api/endpoints/sites";
@@ -15,6 +16,7 @@ import type { ApplianceKind, Choice, HostRole } from "@/api/schemas";
 import { CHOICES_KEY } from "@/components/common/useChoices";
 import { KIND_ICON, KIND_LABEL } from "@/components/appliances/parts";
 import type { ChipColor, ChipTone } from "@/components/common/Chip";
+import { IN_LINE_ICON, inLineKind } from "@/components/inLine/parts";
 import i18n from "@/i18n";
 import { clusterColor } from "@/lib/clusterColor";
 import { ROLE_META } from "@/lib/hostRoles";
@@ -84,6 +86,7 @@ export function useRecords(links: PageLink[]): PageRecords {
   const vips = useQuery({ queryKey: ["vips"], queryFn: listVips }).data;
   const clusters = useQuery({ queryKey: ["clusters"], queryFn: listClusters }).data;
   const wifis = useQuery({ queryKey: ["wifis"], queryFn: listWifis }).data;
+  const inLine = useQuery({ queryKey: IN_LINE_OVERVIEW_KEY, queryFn: listInLineOverview }).data;
   const pages = usePages().data;
 
   return useMemo(() => {
@@ -99,6 +102,15 @@ export function useRecords(links: PageLink[]): PageRecords {
       cluster: clusters?.map((c) => ({ kind: "cluster", id: c.id, name: c.name, detail: c.description ?? "", icon: Boxes, tone: clusterColor(c.id), mono: true })),
       wifi: wifis?.map((w) => ({ kind: "wifi", id: w.id, name: w.ssid, detail: w.description ?? "", icon: Wifi, tone: "neutral", mono: true })),
       page: pages?.map((p) => ({ kind: "page", id: p.id, name: p.title, detail: "", icon: NotebookText, tone: "neutral", mono: false })),
+      "in-line-device": inLine?.map((d) => ({
+        kind: "in-line-device",
+        id: d.id,
+        name: d.name,
+        detail: join(d.model ?? inLineKind(d.kind), d.description),
+        icon: IN_LINE_ICON[d.kind],
+        tone: "neutral",
+        mono: true,
+      })),
     };
     const all = Object.values(read).flatMap((list) => list ?? []);
     const byLink = new Map([...all, ...(offline ? [] : (names ?? []).map(fromChoice))].map((r) => [`${r.kind}/${r.id}`, r]));
@@ -112,5 +124,5 @@ export function useRecords(links: PageLink[]): PageRecords {
       },
       isGone: (l) => !get(l) && (l.id === "deleted" || (!offline && isAsked(l) ? !!asked && askedIds.split(" ").includes(l.id) : !!read[l.kind])),
     };
-  }, [offline, names, asked, askedIds, sites, networks, hosts, appliances, vips, clusters, wifis, pages]);
+  }, [offline, names, asked, askedIds, sites, networks, hosts, appliances, vips, clusters, wifis, inLine, pages]);
 }

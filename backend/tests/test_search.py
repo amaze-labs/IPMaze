@@ -33,7 +33,7 @@ def filled(user_client):
 def _in_acme(tenant: str) -> None:
     """Moves everything `fill` saved to the workspace."""
     with Session(engine) as s:
-        for model in (m.Site, m.Cluster, m.Label, m.NetworkAppliance, m.AppliancePort, m.Network, m.Overlay, m.Wifi, m.Host, m.Interface, m.Vip, m.PublicAddress, m.Uplink):
+        for model in (m.Site, m.Cluster, m.Label, m.NetworkAppliance, m.AppliancePort, m.Network, m.Overlay, m.Wifi, m.Host, m.Interface, m.Vip, m.PublicAddress, m.Uplink, m.InLineDevice):
             if "tenant_id" in model.model_fields:
                 for row in s.exec(select(model)):
                     row.tenant_id = UUID(tenant)
@@ -94,18 +94,18 @@ def test_kept_to_a_site_nothing_hidden_is_found_ordered_or_told(shared, erin, ke
     keep(uid("site-b"))
     seen = _names(erin, "nas", "host")
     assert seen == ["nas-01"]
-    for hidden in ("10.30.0.77", "02:00:00:00:00:77", "Étage", "site-a", "203.0.113.3", "rt-a", "vnet", "www"):
+    for hidden in ("10.30.0.77", "02:00:00:00:00:77", "Étage", "site-a", "203.0.113.3", "rt-a", "vnet", "www", "keystone"):
         assert find(erin, hidden)["hits"] == [], hidden
         assert find(shared, hidden)["hits"], hidden
     told = json.dumps([find(erin, q if isinstance(q, str) else q[0]) for q in QUERIES], ensure_ascii=False)
-    for hidden in ("site-a", "tage nord", "10.30.", "203.0.113.", "Example Net", "vnet-", "www"):
+    for hidden in ("site-a", "tage nord", "10.30.", "203.0.113.", "Example Net", "vnet-", "www", "Keystone"):
         # An address comes back as it was typed; nothing else may name it.
         assert hidden not in told.replace('{"address": "203.0.113.', "{"), hidden
 
 
 def test_every_site_kept_to_answers_what_its_lists_hold(user_client, erin, acme, demo, keep):  # noqa: F811
     lists = {"site": "sites", "network": "networks", "host": "hosts", "appliance": "appliances", "vip": "vips",
-             "cluster": "clusters", "wifi": "wifis", "label": "labels"}
+             "cluster": "clusters", "wifi": "wifis", "label": "labels", "in-line-device": "in-line-devices"}
     for site in demo.values():
         keep(UUID(str(site)))
         allowed = {kind: {row["id"] for row in erin.get(f"/api/{path}").json()} for kind, path in lists.items()}
@@ -175,7 +175,7 @@ def test_a_kept_member_is_told_only_what_their_lists_say(user_client, erin, acme
     """Whatever a hit says is in the lists they can read, and an address or a
     MAC those withhold finds nothing but the network or the site around it."""
     lists = ("sites", "sites/overview", "networks", "hosts/overview", "interfaces", "appliances", "appliances/overview",
-             "vips", "clusters", "wifis", "labels", "public-addresses", "overlays")
+             "vips", "clusters", "wifis", "labels", "public-addresses", "overlays", "in-line-devices")
 
     def read() -> str:
         answers = [erin.get(f"/api/{path}") for path in lists]
@@ -239,6 +239,7 @@ def test_what_it_takes(filled):
     assert status(q="a" * 200) == 200 and status(q="a" * 201) == 422
     assert status(limit=1) == status(limit=50) == 200
     assert status(limit=0) == status(limit=51) == status(kinds="page") == status(appliance_kinds="toaster") == 422
+    assert status(in_line_kinds="toaster") == 422
     assert find(filled, "nas\x00") == {"hits": []}
     r = filled.get("/api/search", params={"q": "nas", "kinds": ["host", "label"], "limit": 2})
     assert [(h["kind"], h["name"]) for h in r.json()["hits"]] == [("host", "nas-01")] * 2

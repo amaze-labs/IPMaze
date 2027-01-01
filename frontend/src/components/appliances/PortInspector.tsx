@@ -5,18 +5,20 @@ import { Link } from "react-router-dom";
 import { Cable, Layers, Pencil, Trash2, TriangleAlert, Unplug, Wifi, X, Zap } from "lucide-react";
 
 import { updatePortsPoe } from "@/api/endpoints/appliances";
-import { portPoeAllowed, type ApplianceOverview, type OverviewPort, type PoeState, type PortPeer } from "@/api/schemas";
+import { isCellularMedia, portPoeAllowed, type ApplianceOverview, type OverviewPort, type PathStep, type PoeState, type PortPeer } from "@/api/schemas";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { CableEnds } from "@/components/common/PortType";
 import { PoeSelect } from "@/components/common/Poe";
 import { ApplianceKindIcon, PeerAddressView } from "@/components/appliances/parts";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { EditPathButton } from "@/components/inLine/EditPathModal";
+import { PathSteps } from "@/components/inLine/parts";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { airUplink, isAirPort, peerAddress, peerLabel, radioWifis, peerHidden } from "@/lib/appliances";
-import { poeFields, poeLine, poeName, poeShort, poeSupply, suppliesPoe, takesPoe, type PoeSupply } from "@/lib/poe";
+import { poeFields, poeLine, poeName, poeShort, poeSupply, shortFrom, suppliesPoe, takesPoe, type PoeSupply } from "@/lib/poe";
 import { portName } from "@/lib/ports";
-import { uplinkLine, uplinkRole } from "@/lib/uplinks";
+import { uplinkKind, uplinkLine, uplinkRole } from "@/lib/uplinks";
 import { cn } from "@/lib/utils";
 import type { VlanNames } from "@/lib/vlans";
 import { PortsVlans, VlanRows } from "@/components/appliances/PortVlans";
@@ -200,6 +202,36 @@ function PoeLine({ state, text }: { state: PoeState; text: string }) {
   );
 }
 
+/** What a cable or a line passes through (#749), under what it goes to. */
+function Through({ path }: { path: PathStep[] }) {
+  const { t } = useTranslation("inLine");
+  if (!path.length) return null;
+  return (
+    <div className="mt-1.5 border-t border-foreground/[0.08] pt-2 font-sans">
+      <span className={eyebrow}>{t("path.through")}</span>
+      <PathSteps path={path} className="mt-1" />
+    </div>
+  );
+}
+
+/** "Edit path", for the port's cable or for its line: with both, one each. */
+function PortPathButton({ a, port, line, canWrite }: { a: ApplianceOverview; port: OverviewPort; line: boolean; canWrite: boolean }) {
+  const { t } = useTranslation("inLine");
+  return (
+    <EditPathButton
+      label={t(line && port.peer ? "path.editLine" : "path.edit")}
+      canWrite={canWrite}
+      target={{
+        end: { line, appliance_id: a.id, port_id: port.id },
+        path: line ? (port.uplink?.path ?? []) : port.path,
+        site: a.site_id,
+        from: a.name,
+        context: `${a.name} · ${portName(port, a.kind, { lower: true })} → ${line ? uplinkKind(port.uplink!) : peerLabel(port.peer!)}`,
+      }}
+    />
+  );
+}
+
 /** The selected port: what it is, its LAG, and what is on the other end. */
 export function PortInspector({
   a,
@@ -278,6 +310,7 @@ export function PortInspector({
             {t("inspector.uplink")} · {uplinkRole(port.uplink)}
           </span>
           <span className="font-mono">{uplinkLine(port.uplink)}</span>
+          <Through path={port.uplink.path} />
         </div>
       )}
       {air ? (
@@ -301,6 +334,7 @@ export function PortInspector({
             </span>
           )}
           <CableEnds own={port} far={peer} speed={port.link_speed ?? null} className="my-1" />
+          <Through path={port.path} />
           {port.poe_out && peer.poe_needed && (
             <PoeLine
               state={port.poe_out}
@@ -318,9 +352,11 @@ export function PortInspector({
               state={port.poe_in}
               text={
                 port.poe_in === "powered"
-                  ? t("common:poe.poweredByCable")
+                  ? port.poe_injector
+                    ? t("common:poe.poweredByInjector", { standard: poeName(port.poe_injector.poe_standard ?? "unknown") })
+                    : t("common:poe.poweredByCable")
                   : port.poe_in === "short"
-                    ? t("common:poe.shortThere", poeShort(need, peer.port_poe_standard ?? "unknown"))
+                    ? shortFrom(need, port.poe_injector, peer.port_poe_standard)
                     : t("common:poe.noneThere")
               }
             />
@@ -333,8 +369,8 @@ export function PortInspector({
         </div>
       ) : (
         // On its Internet line, it is not free (#522): only the cable to the
-        // modem is missing, and nothing asks for one.
-        <p className="text-[12.5px] text-default-400">{t(port.uplink ? "inspector.onLineNoCable" : "inspector.freeLine")}</p>
+        // modem is missing, and nothing asks for one. With a path (#749) it isn't.
+        !port.uplink?.path.length && <p className="text-[12.5px] text-default-400">{t(port.uplink ? "inspector.onLineNoCable" : "inspector.freeLine")}</p>
       )}
       <div className="flex flex-wrap gap-2">
         <ReadOnlyTooltip show={!canWrite}>
@@ -353,6 +389,8 @@ export function PortInspector({
             </Button>
           )}
         </ReadOnlyTooltip>
+        {peer && <PortPathButton key={`cable-${port.id}`} a={a} port={port} line={false} canWrite={canWrite} />}
+        {port.uplink && !isCellularMedia(port.media) && <PortPathButton key={`line-${port.id}`} a={a} port={port} line canWrite={canWrite} />}
       </div>
       {bond && (
         <BondBox

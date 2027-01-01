@@ -42,6 +42,7 @@ from models import (
     Network,
     NetworkAppliance,
     Overlay,
+    PathStep,
     PublicAddress,
     Uplink,
     UplinkRead,
@@ -53,8 +54,9 @@ from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._iface_order import first_own_address, interface_sort_key
+from routers._in_line import Path, PoeInjector, load_paths, poe_in, read_path
 from routers._link_speed import link_speed
-from routers._poe import PoeState, poe_state
+from routers._poe import PoeState
 from routers._port_name import load_unnumbered_indexes
 from routers._public_address_rows import PublicAddressLists, PublicAddressRow
 from routers._public_addresses import addresses_by, uplink_reads
@@ -92,6 +94,7 @@ class CabledTo(BaseModel):
     # What the port's name needs (#519): its printed number, else its media
     # and its rank among the unnumbered ports of that media.
     port_printed_number: Optional[int]
+    port_number_prefix: Optional[str]
     port_media: Optional[str]
     port_unnumbered_index: Optional[int]
     # The PoE the port supplies (#583); null for a host interface.
@@ -136,6 +139,8 @@ class OverviewInterface(BaseModel):
     # (null = needs none, or not cabled to an appliance).
     poe_needed: Optional[str]
     poe_in: Optional[PoeState]
+    # The injector on its cable that powers it instead (#749).
+    poe_injector: Optional[PoeInjector]
     # Its port's type and speed (#726), and the speed to expect on its cable:
     # the lower of the two ends (null = not cabled, or an end's is not recorded).
     media: Optional[str]
@@ -146,6 +151,8 @@ class OverviewInterface(BaseModel):
     represents_bond_id: Optional[UUID]
     bridged_to_interface_id: Optional[UUID]
     cabled_to: Optional[CabledTo]
+    # What its cable passes through (#749), from this interface outwards.
+    path: list[PathStep]
     wifi: Optional[OverviewWifi]
     bridges: list[OverviewBridge]
     # The Internet line it is on (#597).
@@ -308,6 +315,7 @@ def read_hosts_overview(
     appliance_cable: dict[UUID, CabledTo] = {}
     host_peer: dict[UUID, UUID] = {}
     bridges_raw: list[InterfaceBridge] = []
+    path_of: dict[UUID, Path] = {}  # by interface, from it outwards
     if iface_ids:
         # The link AND the appliance it reaches are scoped: a link row can
         # never point across scopes today, but the name we print must not
@@ -327,6 +335,11 @@ def read_hosts_overview(
             )
         ).all()
         rank = load_unnumbered_indexes(session, {appliance.id for _, _, appliance in cable_rows})
+        link_ids = {link.id: link.peer_interface_id for link in session.exec(
+            scope_list(select(ApplianceLink), ApplianceLink, ctx).where(ids_in(session, ApplianceLink.peer_interface_id, iface_ids))
+        ).all()}
+        for link_id, path in load_paths(session, ApplianceLink, link_ids).items():
+            path_of[link_ids[link_id]] = path[::-1]
         for link, port, appliance in cable_rows:
             appliance_cable[link.peer_interface_id] = CabledTo(
                 kind="appliance",
@@ -337,6 +350,7 @@ def read_hosts_overview(
                 port_label=port.label,
                 port_role=port.role,
                 port_printed_number=port.printed_number,
+                port_number_prefix=port.number_prefix,
                 port_media=port.media,
                 port_unnumbered_index=rank.get(port.id),
                 port_poe=port.poe,
@@ -348,17 +362,21 @@ def read_hosts_overview(
                 interface_id=None,
                 interface=None,
             )
-        for hl in session.exec(
+        host_cables = session.exec(
             scope_list(select(HostLink), HostLink, ctx).where(
                 or_(ids_in(session, HostLink.interface_a_id, iface_ids), ids_in(session, HostLink.interface_b_id, iface_ids))
             )
-        ).all():
+        ).all()
+        host_paths = load_paths(session, HostLink, [hl.id for hl in host_cables])
+        for hl in host_cables:
             # Canonical order in storage: either side may be ours (both, for
             # two interfaces of the same host).
             if hl.interface_a_id in ifaces_by_id:
                 host_peer[hl.interface_a_id] = hl.interface_b_id
+                path_of[hl.interface_a_id] = host_paths.get(hl.id, [])
             if hl.interface_b_id in ifaces_by_id:
                 host_peer[hl.interface_b_id] = hl.interface_a_id
+                path_of[hl.interface_b_id] = host_paths.get(hl.id, [])[::-1]
         bridges_raw = session.exec(
             scope_list(select(InterfaceBridge), InterfaceBridge, ctx).where(
                 ids_in(session, InterfaceBridge.vm_interface_id, iface_ids)
@@ -388,6 +406,7 @@ def read_hosts_overview(
             port_label=None,
             port_role=None,
             port_printed_number=None,
+            port_number_prefix=None,
             port_media=None,
             port_unnumbered_index=None,
             port_poe=None,
@@ -475,6 +494,14 @@ def read_hosts_overview(
             i.id: appliance_cable.get(i.id) or (_host_cable(host_peer[i.id]) if i.id in host_peer else None)
             for i in ifaces_by_host[h.id]
         }
+        power = {
+            i.id: poe_in(
+                i.poe_needed, path_of.get(i.id, []),
+                bool(cable.port_poe) if (cable := appliance_cable.get(i.id)) is not None else None,
+                cable.port_poe_standard if cable is not None else None,
+            )
+            for i in ifaces_by_host[h.id]
+        }
         interfaces = [
             OverviewInterface(
                 id=i.id,
@@ -485,11 +512,8 @@ def read_hosts_overview(
                 addressing=i.addressing,
                 tagged=i.tagged,
                 poe_needed=i.poe_needed,
-                poe_in=(
-                    poe_state(i.poe_needed, bool(cable.port_poe), cable.port_poe_standard)
-                    if (cable := appliance_cable.get(i.id)) is not None
-                    else None
-                ),
+                poe_in=power[i.id][0],
+                poe_injector=power[i.id][1],
                 media=i.media,
                 speed=i.speed,
                 link_speed=link_speed(i.speed, far.speed) if (far := cabled_to[i.id]) is not None else None,
@@ -498,6 +522,7 @@ def read_hosts_overview(
                 represents_bond_id=i.represents_bond_id,
                 bridged_to_interface_id=i.bridged_to_interface_id,
                 cabled_to=cabled_to[i.id],
+                path=read_path(path_of.get(i.id, [])),
                 wifi=_wifi(i),
                 bridges=bridges_by_iface.get(i.id, []),
                 uplink=uplink_of.get(i.id),

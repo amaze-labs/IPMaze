@@ -329,7 +329,7 @@ export function HostDetailsPage() {
             actions={(iface) => (
               <InterfaceActions
                 iface={iface}
-                hostKind={row.kind}
+                host={row}
                 canWrite={canChange(iface.id)}
                 onConnect={setConnectIface}
                 onDisconnect={(i) => setUnplugging({ kind: "cable", iface: i })}

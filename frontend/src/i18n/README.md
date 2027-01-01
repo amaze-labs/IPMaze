@@ -60,6 +60,7 @@ Use these renderings everywhere. "as is" = never translated.
 | port | porta | Port | port | puerto | porta | 端口 | ポート | порт |
 | front panel | pannello frontale | Frontansicht | face avant | panel frontal | painel frontal | 前面板 | 前面パネル | передняя панель |
 | cable / cabled | cavo / cablato | Kabel / verkabelt | câble / câblé | cable / cableado | cabo / cabeado | 线缆 / 已接线 | ケーブル / ケーブル接続 | кабель / подключён кабелем |
+| in-line device (patch panel, injector, modem) | dispositivo intermedio | Zwischengerät | équipement intermédiaire | dispositivo intermedio | dispositivo intermediário | 中间设备 | 中間機器 | промежуточное устройство |
 | bond | bond | Bond | bond | bond | bond | 链路聚合 | ボンド | бонд |
 | bridge | bridge | Bridge | pont | puente | bridge | 网桥 | ブリッジ | мост |
 | on (an interface on another: a VLAN or a bridge, never "bridged", #649) | su | auf | sur | sobre | em | 位于 | 〜上 | на |

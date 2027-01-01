@@ -163,7 +163,7 @@ def test_overview_cabling_to_appliance_port_and_host(api):
     assert h["appliance_id"] is None
     assert set(c) == set(h) == {"kind", "appliance_id", "appliance_name", "appliance_kind",
                                 "port_number", "port_label", "port_role",
-                                "port_printed_number", "port_media", "port_unnumbered_index",
+                                "port_printed_number", "port_number_prefix", "port_media", "port_unnumbered_index",
                                 "port_poe", "port_poe_standard", "media", "speed",
                                 "host_id", "hostname", "interface_id", "interface"}
     assert {i["name"]: i for i in rows["b"]["interfaces"]}["eth0"]["cabled_to"]["hostname"] == "a"
@@ -275,7 +275,7 @@ def test_overview_row_carries_every_key(api):
     assert set(row["interfaces"][0]) == {"id", "name", "label", "ip", "mac", "addressing", "tagged", "network",
                                           "bond_id", "represents_bond_id", "bridged_to_interface_id",
                                           "cabled_to", "wifi", "bridges", "poe_needed", "poe_in", "media", "speed", "link_speed",
-                                          "uplink", "public_addresses"}
+                                          "uplink", "public_addresses", "path", "poe_injector"}
     assert row["ssh"] == {"command": None, "url": None, "unavailable": "no_options"}
 
 

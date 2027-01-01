@@ -341,6 +341,18 @@ def test_who_may_have_a_public_address(filled):  # noqa: F811
     assert {"lb-one", "rt-a/1", "nas-01/eth0", "www"} <= set(offered(filled, "address_holder"))
 
 
+def test_a_port_is_found_by_the_number_its_device_prints(filled):  # noqa: F811
+    add(port("sw-core", 1, number_prefix="1/2/"), port("sw-core", 2, number_prefix="1/1/", printed_number=12),
+        port("sw-core", 3))
+    site = {"site_id": uid("site-a"), "all": True}
+    (row,) = ask(filled, "address_holder", q="sw-core 1/2/1", **site)["choices"]
+    assert row["port"]["number_prefix"] == "1/2/" and row["port"]["printed_number"] == 1
+    assert offered(filled, "address_holder", q="1/1/12", **site) == ["sw-core/2"]
+    # A device that counts once has no prefix to say.
+    (row,) = ask(filled, "address_holder", q="sw-core port 3", **site)["choices"]
+    assert "number_prefix" not in row["port"]
+
+
 # ---------------------------------------------------------- who may see
 
 

@@ -40,10 +40,10 @@ const sameDrop = (a: PanelDrop | null, b: PanelDrop | null) => JSON.stringify(a)
  * `onSplit` (the layout editor) puts a "+" between the columns of a block
  * that splits it there.
  *
- * With any PoE port (#583) the `lg` cells are taller, all of them so the rows
- * stay aligned, and a PoE port carries a `PoeStrip` under its number: the
- * standard it supplies, solid while it powers a device, red when that device
- * needs more.
+ * A PoE port (#583) has a `PoeStrip` hanging under its `lg` cell: the standard
+ * it supplies, solid while it powers a device, red when that device needs
+ * more. Every cell keeps its size and the strip counts for no alignment: with
+ * any PoE port, all the cells leave room for one below them.
  *
  * One that broadcasts Wi-Fi (#630) has its `RadioBadge` on the top right
  * corner: the frame is then outside the scroller, with a wider right side, so
@@ -109,7 +109,7 @@ export function FrontPanel({
 }) {
   const { t } = useTranslation(["appliances", "common"]);
   const lg = size === "lg";
-  const tall = appliance.ports.some((p) => suppliesPoe(p, appliance.kind));
+  const strips = lg && appliance.ports.some((p) => suppliesPoe(p, appliance.kind));
   const panel = resolvePanel(appliance.ports, layout !== undefined ? layout : appliance.panel_layout);
   const bondName = new Map(appliance.bonds.map((b) => [b.id, b.name]));
   const [dragId, setDragId] = useState<string | null>(null);
@@ -154,7 +154,7 @@ export function FrontPanel({
   // ceiling, shrinks to the floor, and the wrapper scrolls past that.
   // In the editor a gap is wider than a handle, or the blocks would not read.
   const width = {
-    copper: lg ? (tall ? "minmax(23px,38px)" : "minmax(18px,38px)") : "minmax(6px,14px)",
+    copper: lg ? (strips ? "minmax(23px,38px)" : "minmax(18px,38px)") : "minmax(6px,14px)",
     cage: lg ? "minmax(26px,48px)" : "minmax(9px,19px)",
     cell: lg ? "minmax(54px,64px)" : "minmax(14px,24px)",
     gap: lg ? (onSplit ? "22px" : "10px") : "4px",
@@ -162,9 +162,28 @@ export function FrontPanel({
   };
   const template = grid.map((g) => width[g.kind]).join(" ");
 
+  // What goes before the numbers (#636), once above the ports that share it:
+  // a run of columns, over the gap between two blocks too. The cells keep the
+  // number alone.
+  const prefixAt = new Map<number, string | null>(); // logical column → its ports' prefix, null = they differ
+  for (const { port, col } of lg ? panel.cells : []) {
+    const prefix = printedNumber(port) === null ? "" : (port.number_prefix ?? "");
+    prefixAt.set(col, prefixAt.has(col) && prefixAt.get(col) !== prefix ? null : prefix);
+  }
+  const captions: { prefix: string; from: number; to: number }[] = [];
+  panel.tracks.forEach((kind, i) => {
+    if (kind === "gap" || !prefixAt.has(i + 1)) return;
+    const prefix = prefixAt.get(i + 1);
+    const last = captions[captions.length - 1];
+    if (last && last.prefix === prefix) last.to = i + 1;
+    else captions.push({ prefix: prefix ?? "", from: i + 1, to: i + 1 });
+  });
+  const captioned = captions.some((c) => c.prefix);
+  const top = captioned ? 1 : 0; // the captions' row
+
   const place = (c: Cell<OverviewPort>): CSSProperties => ({
     gridColumn: gridCol[c.col],
-    gridRow: c.span ? "1 / span 2" : c.row,
+    gridRow: c.span ? `${1 + top} / span 2` : c.row + top,
     alignSelf: c.span ? "center" : undefined,
   });
 
@@ -180,10 +199,17 @@ export function FrontPanel({
     // An access point's uplink over the air (#580): in use, by no cable.
     const air = isAirPort(appliance, p) ? airUplink(appliance) : null;
     const state = air ? "air" : fresh ? "new" : onLine(p) ? "line" : peerHidden(p) ? "hidden" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
+    const framed = lg && !!supply; // what goes round the port goes round its strip too
+    const powering = framed && (p.poe_out === "powered" || p.poe_out === "short");
+    const outline = cn(
+      selectedIds?.has(p.id) && "outline-2 outline-offset-2 outline-primary",
+      over?.kind === "swap" && over.toId === p.id && "outline-2 outline-offset-2 outline-link"
+    );
     const cls = cn(
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
-      lg ? cn(tall ? "h-10" : "h-7", "rounded-[6px] text-[10.5px]") : "h-3 rounded-[3px]",
-      lg && supply && "pb-[14px]",
+      lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]",
+      strips && "mb-3",
+      powering && "rounded-b-none",
       cage && !cell && (lg ? "rounded-[3px]" : "rounded-[2px]"),
       cell && "rounded-full gap-0.5",
       state === "free" && "bg-background text-default-500 dark:text-default-400",
@@ -198,9 +224,8 @@ export function FrontPanel({
       p.role === "wan"
         ? cn("ring-inset ring-danger", lg ? "ring-2" : "ring-[1.5px]")
         : state === "free" && "ring-1 ring-inset ring-foreground/15",
-      selectedIds?.has(p.id) && "outline-2 outline-offset-2 outline-primary",
       dragId === p.id ? "opacity-40" : off && "opacity-30",
-      over?.kind === "swap" && over.toId === p.id && "outline-2 outline-offset-2 outline-link"
+      !framed && outline
     );
     // Dropping here puts the port beside this one: a bar in the gap on that side.
     const insertSide = over?.kind === "insert" && over.toId === p.id ? over.side : null;
@@ -223,9 +248,20 @@ export function FrontPanel({
           ) : (
             <span>{cellMark(p)}</span>
           ))}
-        {lg && supply && <PoeStrip supply={supply} state={p.poe_out} onCable={state === "host" || state === "appliance" || state === "hidden"} />}
+        {framed && (
+          <>
+            <PoeStrip supply={supply} state={p.poe_out} className="absolute inset-x-0 top-full rounded-b-[6px]" />
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-x-0 top-0 -bottom-3 rounded-[6px] group-focus-visible/port:outline-2 group-focus-visible/port:outline-primary",
+                outline
+              )}
+            />
+          </>
+        )}
         {p.bond_id && (
-          <span aria-hidden className={cn("absolute inset-x-0 rounded-full bg-lag", lg ? "-bottom-[5px] h-0.5" : "-bottom-[3px] h-px")} />
+          <span aria-hidden className={cn("absolute inset-x-0 rounded-full bg-lag", lg ? cn(framed ? "-bottom-[17px]" : "-bottom-[5px]", "h-0.5") : "-bottom-[3px] h-px")} />
         )}
         {insertSide && (
           <span
@@ -301,7 +337,12 @@ export function FrontPanel({
         delay={120}
         className={cn(
           cls,
-          "min-w-0 focus-visible:outline-2 focus-visible:outline-primary",
+          "min-w-0",
+          // HeroUI's own focus ring goes round the port alone: off, but not the
+          // ring a WAN or a free port always has.
+          framed
+            ? cn("group/port outline-none focus-visible:ring-offset-0", p.role !== "wan" && state !== "free" && "focus-visible:ring-0")
+            : "focus-visible:outline-2 focus-visible:outline-primary",
           off ? "cursor-not-allowed" : "cursor-pointer",
           // A brightness hover lightens a free port's number and hairline to
           // nothing on the white ground, so free ports darken their own ring
@@ -355,10 +396,11 @@ export function FrontPanel({
 
   // An empty place a block keeps for a removed port (#511).
   const hole = (h: HoleCell) => {
-    const style: CSSProperties = { gridColumn: gridCol[h.col], gridRow: h.row };
+    const style: CSSProperties = { gridColumn: gridCol[h.col], gridRow: h.row + top };
     const cls = cn(
       "flex items-center justify-center border border-dashed border-foreground/15 font-mono tabular-nums text-default-300",
-      lg ? cn(tall ? "h-10" : "h-7", "rounded-[6px] text-[10.5px]") : "h-3 rounded-[3px]"
+      lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]",
+      strips && "mb-3"
     );
     if (!lg || !onSelectHole) return <span key={`hole-${h.number}`} aria-hidden className={cls} style={style} />;
     const aria = holeAriaLabel?.(h.number) ?? t("panel.aria.holeUnnumbered");
@@ -403,7 +445,7 @@ export function FrontPanel({
             ? cn("grid min-w-min", lg ? "p-3 pb-4 pr-1" : "p-1.5 pr-1")
             : cn("inline-grid", frame, lg ? "p-3 pb-4" : "p-1.5")
         )}
-        style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows}, auto)`, justifyContent: "start" }}
+        style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows + top}, auto)`, justifyContent: "start" }}
         {...(onDrop && {
           // The panel takes every drop, so a gap between cells keeps the
           // last target the pointer showed.
@@ -422,6 +464,21 @@ export function FrontPanel({
           },
         })}
       >
+        {captions.map(
+          (c) =>
+            c.prefix && (
+              // The ports' names say it too, so a screen reader needs no caption.
+              <span
+                key={`p${c.from}`}
+                aria-hidden
+                title={c.prefix}
+                className="truncate border-b border-link/40 pb-0.5 font-mono text-[10.5px] font-semibold text-link"
+                style={{ gridColumn: `${gridCol[c.from]} / ${gridCol[c.to] + 1}`, gridRow: 1 }}
+              >
+                {c.prefix}
+              </span>
+            )
+        )}
         {panel.cells.map(cell)}
         {panel.holes.map(hole)}
         {grid.map((g, i) =>
@@ -433,8 +490,11 @@ export function FrontPanel({
               title={t("panel.gapAfter", { name: placeName(g.after) })}
               onClick={() => onSplit?.(g.block, g.after)}
               onDragOver={() => dragId && point(null)}
-              className="group relative flex items-center justify-center rounded-[4px] text-transparent hover:bg-primary/15 hover:text-link focus-visible:bg-primary/15 focus-visible:text-link focus-visible:outline-none"
-              style={{ gridColumn: i + 1, gridRow: `1 / span ${panel.rows}` }}
+              className={cn(
+                "group relative flex items-center justify-center rounded-[4px] text-transparent hover:bg-primary/15 hover:text-link focus-visible:bg-primary/15 focus-visible:text-link focus-visible:outline-none",
+                strips && "mb-3"
+              )}
+              style={{ gridColumn: i + 1, gridRow: `${1 + top} / span ${panel.rows}` }}
             >
               <Plus size={10} strokeWidth={3} aria-hidden />
             </button>
@@ -481,7 +541,7 @@ export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverv
       {broadcasts(appliance) && item("h-[11px] w-[11px] rounded-full border-[1.5px] border-appliance bg-appliance/15", t("legend.radio"))}
       {marks.map((s) => (
         <span key={s} className="inline-flex items-center gap-1">
-          <PoeStrip supply={s} className="" />
+          <PoeStrip supply={s} />
           {s === "unknown" ? t("legend.poeUnknown") : poeName(s)}
         </span>
       ))}

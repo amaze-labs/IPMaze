@@ -17,7 +17,7 @@ import { TenantProvider } from "./auth/TenantContext";
 import { WifiVaultProvider } from "./auth/WifiVaultContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
-import { refreshCountsAfterWrites } from "./lib/counts";
+import { refreshAfterWrites } from "./lib/counts";
 import { mutationCache } from "./lib/mutationErrors";
 import { initI18n } from "./i18n";
 import { whenSafeToReload } from "./lib/updateGate";
@@ -94,7 +94,7 @@ const queryClient = new QueryClient({
   },
 });
 
-refreshCountsAfterWrites(queryClient);
+refreshAfterWrites(queryClient);
 
 // The language is applied before the first paint (#330), so a page never
 // flashes English first.

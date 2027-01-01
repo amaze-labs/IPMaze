@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   Boxes,
   CornerDownLeft,
+  GitCommitHorizontal,
   MapPin,
   Network as NetworkIcon,
   NotebookText,
@@ -20,7 +21,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import i18n from "@/i18n";
 import { placeText } from "@/lib/choices";
-import type { ApplianceKind, Page, SearchHit as Found } from "@/api/schemas";
+import type { ApplianceKind, InLineKind, Page, SearchHit as Found } from "@/api/schemas";
 import { KIND_ICON as APPLIANCE_ICON, KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
 import { eyebrow } from "@/components/common/Section";
 import { useGlobalSearch } from "@/components/common/useGlobalSearch";
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { first } from "@/lib/search";
 import { askedFor, CONTAINS, rankOf } from "@/lib/textMatch";
 import { uplinkKind } from "@/lib/uplinks";
+import { IN_LINE_ICON, inLineKind } from "@/components/inLine/parts";
 import { lineWith } from "@/lib/pageText";
 import { siteLabel } from "@/lib/siteEmoji";
 
@@ -85,6 +87,7 @@ const KIND_META: Record<
   network: { label: () => i18n.t("common:entities.networks"), icon: NetworkIcon },
   host: { label: () => i18n.t("common:entities.hosts"), icon: Server },
   appliance: { label: () => i18n.t("common:entities.appliances"), icon: Router, tint: "text-appliance-fg" },
+  "in-line-device": { label: () => i18n.t("common:entities.in_line_devices"), icon: GitCommitHorizontal },
   vip: { label: () => i18n.t("common:entities.vips"), icon: Waypoints, tint: "text-vip-fg" },
   cluster: { label: () => i18n.t("common:entities.clusters"), icon: Boxes },
   wifi: { label: () => i18n.t("layout:search.wifis"), icon: WifiIcon },
@@ -101,6 +104,7 @@ const ROUTE_KIND: Record<string, Kind> = {
   networks: "network",
   hosts: "host",
   appliances: "appliance",
+  "in-line-devices": "in-line-device",
   vips: "vip",
   clusters: "cluster",
   wifis: "wifi",
@@ -120,6 +124,7 @@ const KIND_ORDER: Kind[] = [
   "network",
   "host",
   "appliance",
+  "in-line-device",
   "vip",
   "cluster",
   "wifi",
@@ -184,6 +189,8 @@ function secondLine(hit: Found, t: T): ReactNode {
     }
     case "wifi":
       return [hit.security, hit.band].filter(Boolean).join(" · ") || hit.description;
+    case "in-line-device":
+      return [inLineKind(hit.type as InLineKind), hit.model ?? hit.site].filter(Boolean).join(" · ");
     default:
       return address ?? hit.description;
   }
@@ -197,7 +204,12 @@ function toRow(hit: Found, t: T): SearchHit {
     primary: hit.kind === "site" ? siteLabel({ name: hit.name, icon_emoji: hit.emoji }) : hit.name,
     mono: hit.kind !== "site" && hit.kind !== "label",
     secondary: secondLine(hit, t),
-    icon: hit.kind === "appliance" ? APPLIANCE_ICON[hit.type as ApplianceKind] : undefined,
+    icon:
+      hit.kind === "appliance"
+        ? APPLIANCE_ICON[hit.type as ApplianceKind]
+        : hit.kind === "in-line-device"
+          ? IN_LINE_ICON[hit.type as InLineKind]
+          : undefined,
     // found by an address: the network page points at it (#206)
     to: hit.kind === "network" && hit.found ? `${to}?ip=${encodeURIComponent(hit.address!)}` : to,
   };

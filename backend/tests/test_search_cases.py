@@ -49,6 +49,7 @@ FIELDS = {
     "clusters": ("/api/clusters", ["id", "name", "description"]),
     "wifis": ("/api/wifis", ["id", "ssid", "description", "security", "band"]),
     "labels": ("/api/labels", ["id", "name", "description"]),
+    "inLine": ("/api/in-line-devices/overview", ["id", "name", "kind", "model", "description", "site_id"]),
 }
 
 QUERIES = [
@@ -75,6 +76,8 @@ QUERIES = [
     "198.51.100.130", "198.51.100.13",
     # spaces around, a kind of appliance the user's language names
     "  nas-01 ", ("Router", ["router"]), ("sw", ["switch"]),
+    # in-line devices: a name, a model, a description, a kind
+    "panel", "keystone", "behind the desk", ("Patch", (), ["patch_panel"]), ("modem", (), ["modem"]),
 ]
 
 
@@ -102,6 +105,9 @@ def rows() -> list:
         kw = {k: uid(v) if k == "management_network_id" else v for k, v in kw.items()}
         return m.NetworkAppliance(id=uid(name), name=name, kind=kind, site_id=uid(where), **kw)
 
+    def in_line(name, kind, where, **kw):
+        return m.InLineDevice(id=uid(name), name=name, kind=kind, site_id=uid(where), **kw)
+
     def public(address, **kw):
         return m.PublicAddress(id=uid(address), address=address, **{k: uid(v) for k, v in kw.items()})
 
@@ -116,6 +122,10 @@ def rows() -> list:
         m.Label(id=uid("critical"), name="critical", description="Call somebody"),
         m.Label(id=uid("box-label"), name="Box"),
         None,
+        in_line("panel-1", "patch_panel", "site-a", model="Keystone 24", positions=24),
+        in_line("panel-2", "patch_panel", "site-b", positions=12),
+        in_line("desk", "wall_socket", "Étage nord", description="Behind the desk, next to panel-1", positions=2),
+        in_line("box-line", "modem", "site-a", model="Model X"),
         appliance("vnet-one", "vnet", "cloud-a", virtual=True, ranges=["10.50.0.0/16"]),
         appliance("vnet-two", "vnet", "cloud-a", virtual=True),
         None,
@@ -231,14 +241,19 @@ def lists_of(client, **kw) -> dict:
     return {name: _pick(read(path), fields) for name, (path, fields) in FIELDS.items()}
 
 
-def find(client, q: str, appliance_kinds=(), **kw) -> dict:
-    r = client.get("/api/search", params={"q": q, "appliance_kinds": list(appliance_kinds)}, **kw)
+def find(client, q: str, appliance_kinds=(), in_line_kinds=(), **kw) -> dict:
+    r = client.get("/api/search", params={
+        "q": q, "appliance_kinds": list(appliance_kinds), "in_line_kinds": list(in_line_kinds),
+    }, **kw)
     assert r.status_code == 200, r.text
     return r.json()
 
 
-def case(client, q: str, appliance_kinds=(), **kw) -> dict:
-    return {"q": q, "applianceKinds": list(appliance_kinds), **find(client, q, appliance_kinds, **kw)}
+def case(client, q: str, appliance_kinds=(), in_line_kinds=(), **kw) -> dict:
+    return {
+        "q": q, "applianceKinds": list(appliance_kinds), "inLineKinds": list(in_line_kinds),
+        **find(client, q, appliance_kinds, in_line_kinds, **kw),
+    }
 
 
 def write(path: pathlib.Path, lists: dict, cases: list[dict]) -> None:

@@ -49,6 +49,7 @@ SAID_WITH = {
     "peer_site_id": ("peer_ip", "name"),
     "network_id": ("ip",),
     "management_network_id": ("management_ip",),
+    "device_id": ("name", "kind", "position"),  # a step of a path (#749)
 }
 
 # (table, this end, the other one, what an answer about this end calls it)
@@ -87,7 +88,7 @@ KEEPS_VALUES = frozenset("""
     bond_member_has_uplink bond_member_is_bond_device bond_member_not_appliance_port
     bond_member_not_host_interface bond_member_on_wifi bond_member_out_of_scope bond_mode_invalid
     cluster_ref_not_found dhcp_dns_invalid email_too_long emoji_too_long enum field_not_nullable
-    greater_than greater_than_equal host_kind_invalid host_ref_not_found host_role_invalid
+    greater_than greater_than_equal host_kind_invalid host_ref_not_found host_role_invalid in_line_kind_invalid
     image_base64_invalid image_too_large image_type_unsupported interface_addressing_invalid invalid_value
     inventory_label_not_found ip_already_reserved ip_is_broadcast_address ip_is_gateway ip_is_network_address
     ip_outside_subnet ip_used_by_appliance ip_used_by_interface ip_used_by_overlay_member

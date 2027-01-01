@@ -1,8 +1,8 @@
 """What a port's name needs beyond its own row (#519).
 
-A port is named by its label, else "Port N" (its printed number), else its
-media. Several unnumbered ports of one media on one appliance would then
-share a name, so each gets its rank among them, left to right (by `number`,
+A port is named by its label, else "Port N" (its printed number; with a
+prefix, #636, the two alone: "1/2/1"), else its media. Several unnumbered
+ports of one media on one appliance would then share a name, so each gets its rank among them, left to right (by `number`,
 the place): "SFP+ 1", "SFP+ 2". A lone one has no rank ("USB"). Labelled
 ports count, so labelling one never renames the others; an access point's
 intrinsic uplink is "Uplink" and is left out. Never stored: every read model
@@ -44,6 +44,11 @@ def unnumbered_indexes(
     return out
 
 
+def printed_name(prefix: str, number: int) -> str:
+    """The number as the device says it: "1/2/1" with a prefix (#636), else "1"."""
+    return f"{prefix}{number}"
+
+
 def port_name(port: AppliancePort, appliance_kind: str, index: int | None) -> str:
     """The port's name in one flat field; `index` is its `unnumbered_indexes`
     rank, if it has one."""
@@ -52,7 +57,7 @@ def port_name(port: AppliancePort, appliance_kind: str, index: int | None) -> st
     if appliance_kind == "ap" and port.number == AP_UPLINK_PORT_NUMBER:
         return "Uplink"
     if port.printed_number is not None:
-        return f"Port {port.printed_number}"
+        return printed_name(port.number_prefix, port.printed_number) if port.number_prefix else f"Port {port.printed_number}"
     return " ".join(str(x) for x in (port.media or "Unnumbered port", index) if x is not None)
 
 

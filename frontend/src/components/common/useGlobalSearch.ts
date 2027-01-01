@@ -5,6 +5,7 @@ import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints
 import { listClusters } from "@/api/endpoints/clusters";
 import { getCounts } from "@/api/endpoints/counts";
 import { listHostsOverview } from "@/api/endpoints/hosts";
+import { IN_LINE_OVERVIEW_KEY, listInLineOverview } from "@/api/endpoints/inLineDevices";
 import { listLabels } from "@/api/endpoints/labels";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listOverlays } from "@/api/endpoints/overlays";
@@ -13,10 +14,11 @@ import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoint
 import { listVips } from "@/api/endpoints/vips";
 import { listWifis } from "@/api/endpoints/wifis";
 import { useOfflineStatus } from "@/api/offlineCache";
-import type { SearchAnswer } from "@/api/schemas";
+import type { InLineKind, SearchAnswer } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
 import { isDown, PAUSE_MS } from "@/components/common/useChoices";
+import { IN_LINE_ICON, inLineKind } from "@/components/inLine/parts";
 import { COUNTS_KEY } from "@/lib/counts";
 import { SEARCH_IN_BROWSER_MAX, searchLists } from "@/lib/search";
 
@@ -51,6 +53,10 @@ export function useGlobalSearch(query: string, isOpen: boolean): GlobalSearch {
     () => (lower ? Object.entries(APPLIANCE_LABEL).flatMap(([kind, label]) => (label.toLowerCase().includes(lower) ? [kind] : [])) : []),
     [lower],
   );
+  const inLineKinds = useMemo(
+    () => (lower ? (Object.keys(IN_LINE_ICON) as InLineKind[]).filter((k) => inLineKind(k).toLowerCase().includes(lower)) : []),
+    [lower],
+  );
 
   // ---- in the browser
   const sites = useQuery({ queryKey: ["sites"], queryFn: listSites, enabled: here });
@@ -63,7 +69,8 @@ export function useGlobalSearch(query: string, isOpen: boolean): GlobalSearch {
   const clusters = useQuery({ queryKey: ["clusters"], queryFn: listClusters, enabled: here });
   const wifis = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: here });
   const labels = useQuery({ queryKey: ["labels"], queryFn: listLabels, enabled: here });
-  const loads = [sites, sitesOverview, networks, overlays, hosts, appliances, vips, clusters, wifis, labels];
+  const inLine = useQuery({ queryKey: IN_LINE_OVERVIEW_KEY, queryFn: listInLineOverview, enabled: here });
+  const loads = [sites, sitesOverview, networks, overlays, hosts, appliances, vips, clusters, wifis, labels, inLine];
   // Only while open: with thousands of hosts a closed palette slowed every page (#615).
   const found = useMemo(
     () =>
@@ -81,14 +88,17 @@ export function useGlobalSearch(query: string, isOpen: boolean): GlobalSearch {
               clusters: clusters.data ?? [],
               wifis: wifis.data ?? [],
               labels: labels.data ?? [],
+              inLine: inLine.data ?? [],
             },
             kinds,
+            inLineKinds,
           )
         : NOTHING,
     [
       here,
       text,
       kinds,
+      inLineKinds,
       sites.data,
       sitesOverview.data,
       networks.data,
@@ -99,6 +109,7 @@ export function useGlobalSearch(query: string, isOpen: boolean): GlobalSearch {
       clusters.data,
       wifis.data,
       labels.data,
+      inLine.data,
     ],
   );
 
@@ -111,8 +122,8 @@ export function useGlobalSearch(query: string, isOpen: boolean): GlobalSearch {
   }, [text]);
   const settled = rested === text;
   const asked = useQuery({
-    queryKey: ["search", activeTenantId, text, kinds],
-    queryFn: ({ signal }) => search(text, kinds, signal),
+    queryKey: ["search", activeTenantId, text, kinds, inLineKinds],
+    queryFn: ({ signal }) => search(text, kinds, inLineKinds, signal),
     enabled: remote && settled,
     // The older text's rows while the new ones come, never another workspace's.
     // Written here and not `keepPreviousData`: a function that stays the same is

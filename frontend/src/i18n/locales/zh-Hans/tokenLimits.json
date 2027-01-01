@@ -146,6 +146,7 @@
     "appliances": "网络设备",
     "ports": "端口",
     "lines": "互联网线路",
+    "in_line": "中间设备",
     "wifis": "Wi-Fi",
     "vips": "VIP",
     "reservations": "预留",

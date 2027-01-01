@@ -51,6 +51,7 @@ def test_every_table_that_points_at_one_is_copied_or_not():
 def test_a_limited_token_needs_all_that_is_copied():
     copied = {f"appliances.{c}" for c in copy.APPLIANCE_COPIED} | {f"ports.{c}" for c in copy.PORT_COPIED}
     copied |= {"appliances.site_id", "appliances.wifi_ids"}
+    copied.remove("ports.number_prefix")  # one property with `ports.printed_number` (#636)
     write = tw.WRITES["POST", ROUTE]
     assert set(write.reads) == copied
     assert set(write.needs) == copied | {"appliances:create", "ports:create"}

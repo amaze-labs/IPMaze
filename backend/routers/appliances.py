@@ -32,7 +32,7 @@ from api_errors import api_error, from_value_error
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
-from db_lock import lock_row, lock_rows
+from db_lock import hold_and_refresh, lock_row, lock_rows
 from db_types import ids_in
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
@@ -76,6 +76,9 @@ from models import (
     PortBridge,
     PortUplinkWrite,
     refuse_empty_panel,
+    PORT_CELLULAR_MEDIA,
+    PathRead,
+    PathWrite,
 )
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
 from routers._appliance_addresses import (
@@ -106,6 +109,8 @@ from routers._cloud import (
     set_way_out_networks,
     way_out_network_ids,
 )
+from routers._in_line import load_path, read_path, set_path
+from routers._port_name import printed_name
 from routers._public_addresses import (
     addresses_by,
     hold_kept_addresses,
@@ -312,11 +317,13 @@ def _default_port(
 
 
 def printed_number_taken(
-    session: Session, appliance_id: UUID, printed: int, exclude_port_id: UUID | None = None
+    session: Session, appliance_id: UUID, prefix: str, printed: int, exclude_port_id: UUID | None = None
 ) -> bool:
-    """Whether another port of the appliance already prints `printed` (#519)."""
+    """Whether another port of the appliance already prints `printed` after
+    the same prefix (#519, #636)."""
     q = select(AppliancePort.id).where(
         AppliancePort.appliance_id == appliance_id,
+        AppliancePort.number_prefix == prefix,
         AppliancePort.printed_number == printed,
     )
     if exclude_port_id is not None:
@@ -977,9 +984,18 @@ def create_port(
     # #519: a caller that only knows `number` gets it printed, unless another
     # port already prints it — never a 409 for a field it didn't send.
     if "printed_number" not in payload.model_fields_set:
-        values["printed_number"] = None if printed_number_taken(session, a.id, number) else number
-    elif payload.printed_number is not None and printed_number_taken(session, a.id, payload.printed_number):
-        raise api_error("port_printed_number_taken", printed_number=payload.printed_number)
+        values["printed_number"] = (
+            None if printed_number_taken(session, a.id, payload.number_prefix, number) else number
+        )
+        if values["printed_number"] is None:
+            values["number_prefix"] = ""
+    elif payload.printed_number is None:
+        if payload.number_prefix:
+            raise api_error("port_prefix_without_number")
+    elif printed_number_taken(session, a.id, payload.number_prefix, payload.printed_number):
+        raise api_error(
+            "port_printed_number_taken", printed_number=printed_name(payload.number_prefix, payload.printed_number)
+        )
 
     port = AppliancePort(
         **values,
@@ -1034,6 +1050,7 @@ def update_port(
         data.get("number", port.number) != port.number
         or data.get("role", port.role) != "uplink"
         or data.get("printed_number") is not None
+        or data.get("number_prefix")
     ):
         raise api_error("ap_uplink_fixed")
     if (
@@ -1062,6 +1079,12 @@ def update_port(
     uplink = session.exec(select(Uplink).where(Uplink.port_id == port.id)).first()
     if uplink is not None and not remove_uplink and data.get("role", port.role) != "wan":
         raise api_error("port_has_uplink")
+    # A cellular port is its own modem: its line goes through nothing (#749).
+    if (
+        uplink is not None and not remove_uplink
+        and data.get("media", port.media) in PORT_CELLULAR_MEDIA and load_path(session, uplink)
+    ):
+        raise api_error("port_line_has_path")
 
     # Enforce per-appliance number uniqueness when the number changes.
     if "number" in data and data["number"] != port.number:
@@ -1078,12 +1101,18 @@ def update_port(
         # long as the two never parted.
         if "printed_number" not in data and port.printed_number == port.number:
             data["printed_number"] = data["number"]
-    if (
-        data.get("printed_number") is not None
-        and data["printed_number"] != port.printed_number
-        and printed_number_taken(session, a.id, data["printed_number"], exclude_port_id=port.id)
+    # The prefix goes with the number (#636): it leaves with it, and is kept
+    # when only the number changes.
+    printed = data.get("printed_number", port.printed_number)
+    prefix = data.get("number_prefix", port.number_prefix)
+    if printed is None:
+        if data.get("number_prefix"):
+            raise api_error("port_prefix_without_number")
+        data["number_prefix"] = ""
+    elif (prefix, printed) != (port.number_prefix, port.printed_number) and printed_number_taken(
+        session, a.id, prefix, printed, exclude_port_id=port.id
     ):
-        raise api_error("port_printed_number_taken", printed_number=data["printed_number"])
+        raise api_error("port_printed_number_taken", printed_number=printed_name(prefix, printed))
 
     if uplink is not None and remove_uplink:
         session.delete(uplink)
@@ -1218,6 +1247,8 @@ def set_port_uplink(
             raise from_value_error(error)
         port.role = "wan"
         session.add(port)
+    if payload.path and port.media in PORT_CELLULAR_MEDIA:
+        raise api_error("path_on_cellular")
     return write_line(session, ctx, owner_fields(ctx), payload, _line_on(session, port), port_id=port.id)
 
 
@@ -1363,25 +1394,32 @@ def update_panel(
     # place when nobody else does, then the listed places override.
     deleted_ids = {p.id for p in to_delete}
     survivors_by_place = {final[p.id]: p for p in ports if p.id not in deleted_ids}
-    printed: dict[int, Optional[int]] = {n: p.printed_number for n, p in survivors_by_place.items()}
-    listed = {e.number: e.printed_number for e in payload.printed_numbers}
-    for n, value in listed.items():
+    # As (prefix, number), #636; no number, no prefix.
+    Printed = tuple[str, Optional[int]]
+    none: Printed = ("", None)
+    printed: dict[int, Printed] = {
+        n: (p.number_prefix, p.printed_number) for n, p in survivors_by_place.items()
+    }
+    listed: dict[int, Printed] = {}
+    for e in payload.printed_numbers:
+        prefix = printed.get(e.number, none)[0] if e.number_prefix is None else e.number_prefix
+        listed[e.number] = none if e.printed_number is None else (prefix, e.printed_number)
+    for n in listed:
         port = survivors_by_place.get(n)
         if port is not None and _is_intrinsic_uplink(a, port):
             raise api_error("ap_uplink_fixed")
         if port is None and n not in to_create:
             raise api_error("panel_printed_place_empty", number=n)
-    kept = {v for n, v in printed.items() if n not in listed and v is not None}
+    used = {v for n, v in printed.items() if n not in listed} | set(listed.values())
     for n in to_create:
-        printed[n] = listed[n] if n in listed else (None if n in kept or n in listed.values() else n)
-    for n, value in listed.items():
-        printed[n] = value
-    seen_printed: set[int] = set()
+        printed[n] = none if ("", n) in used else ("", n)
+    printed.update(listed)
+    seen_printed: set[Printed] = set()
     for value in printed.values():
-        if value is None:
+        if value == none:
             continue
         if value in seen_printed:
-            raise api_error("port_printed_number_taken", printed_number=value)
+            raise api_error("port_printed_number_taken", printed_number=printed_name(*value))
         seen_printed.add(value)
 
     for port in to_delete:
@@ -1399,14 +1437,16 @@ def update_panel(
         session.add(p)
     session.flush()
     # Printed numbers in two steps too: a renumbering (1, 2, 3 → 2, 3, 1)
-    # never meets the unique (appliance, printed_number) halfway.
-    changing = [p for p in survivors_by_place.values() if printed[final[p.id]] != p.printed_number]
+    # never meets the unique (appliance, prefix, printed_number) halfway.
+    changing = [
+        p for p in survivors_by_place.values() if printed[final[p.id]] != (p.number_prefix, p.printed_number)
+    ]
     for p in changing:
-        p.printed_number = None
+        p.number_prefix, p.printed_number = none
         session.add(p)
     session.flush()
     for p in changing:
-        p.printed_number = printed[final[p.id]]
+        p.number_prefix, p.printed_number = printed[final[p.id]]
         session.add(p)
     session.flush()
     for n in to_create:
@@ -1415,7 +1455,7 @@ def update_panel(
             payload.port_defaults,
         )
         port = _default_port(a, n, defaults, ctx)
-        port.printed_number = printed[n]
+        port.number_prefix, port.printed_number = printed[n]
         session.add(port)
 
     a.panel_layout = layout.model_dump() if layout is not None else None
@@ -1443,7 +1483,8 @@ def create_link(
 ):
     """Cable `port_id` to EITHER another appliance port OR a host interface
     (the model enforces exactly one peer). Each endpoint is cabled at most
-    once, and a virtual appliance's port never is."""
+    once, and a virtual appliance's port never is. `path`: the in-line devices
+    the cable passes through (#749), in order from this port outwards."""
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     refuse_cloud_ports(a)
@@ -1498,9 +1539,44 @@ def create_link(
         **owner_fields(ctx),
     )
     session.add(link)
+    if payload.path:
+        set_path(session, ctx, link, payload.path)
     session.commit()
     session.refresh(link)
     return link
+
+
+def _link_on(session: Session, port: AppliancePort) -> Optional[ApplianceLink]:
+    return session.exec(
+        select(ApplianceLink).where(or_(ApplianceLink.port_id == port.id, ApplianceLink.peer_port_id == port.id))
+    ).first()
+
+
+@router.put(
+    "/api/appliances/{appliance_id}/ports/{port_id}/link/path",
+    response_model=PathRead,
+    tags=["appliances"],
+)
+def set_port_link_path(
+    appliance_id: UUID,
+    port_id: UUID,
+    payload: PathWrite,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Replace what the cable in this port passes through (#749), in order from
+    this port outwards; an empty list is no path. The cable stays as it is."""
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    port = _scoped_port_of_appliance(session, a, port_id)
+    link = _link_on(session, port)
+    if link is None:
+        raise api_error("port_not_connected")
+    hold_and_refresh(session, link)
+    turned = link.peer_port_id == port.id
+    set_path(session, ctx, link, payload.path, turned=turned)
+    session.commit()
+    return PathRead(path=read_path(load_path(session, link, turned=turned)))
 
 
 @router.delete(
@@ -1514,19 +1590,12 @@ def delete_link(
     ctx: RequestContext = Depends(get_context),
 ):
     """Remove the link where this port is an endpoint (port_id OR
-    peer_port_id)."""
+    peer_port_id). What it passed through is free again (#749)."""
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     port = _scoped_port_of_appliance(session, a, port_id)
 
-    link = session.exec(
-        select(ApplianceLink).where(
-            or_(
-                ApplianceLink.port_id == port.id,
-                ApplianceLink.peer_port_id == port.id,
-            )
-        )
-    ).first()
+    link = _link_on(session, port)
     if link is None:
         raise api_error("port_not_connected")
 

@@ -128,7 +128,9 @@
       "linkLag": "équipement ⇄ équipement, LAG"
     },
     "airUplink": "uplink par radio → {{name}}",
-    "airLabel": "{{a}} → {{b}}, par radio"
+    "airLabel": "{{a}} → {{b}}, par radio",
+    "patchPanel": "Panneau de brassage · {{used}} sur {{total}} utilisées",
+    "through": "via {{path}}"
   },
   "logical": {
     "gw": "pass. {{gw}}",

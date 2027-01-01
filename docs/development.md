@@ -159,12 +159,21 @@ Other workflows:
   to `main`, over everything that changed since the last release: two pull
   requests can each be green and still break together. Which path starts what
   is in `.github/what-to-check.json`.
-  After the checks, a pull request that touches the app shows a *Preview image*
+  After the checks, a pull request that changes an image shows a *Preview images*
   job that waits for a maintainer: approved (*Review deployments*), it publishes
-  the app as it would be once merged, tagged `pr-<number>-<commit>`, to try on
-  a test instance. It blocks nothing, moves no other tag and is never offered
-  on a fork's pull request. A test database it migrates may not start again
-  with the released version if the pull request is dropped.
+  every image, the integrations' too, as it would be once merged and all under
+  one tag, `pr-<number>-<commit>`, to try on a test instance. It blocks nothing,
+  moves no other tag and is never offered on a fork's pull request. A test
+  database it migrates may not start again with the released version if the pull
+  request is dropped.
+  For work that has no pull request yet, start it by hand on the branch:
+  *Actions > Checks > Run workflow*, or `gh workflow run checks.yml --ref
+  <branch>`. It checks what the branch changed since it left `main`, then
+  publishes the same images with no approval to wait for, of the branch as it
+  is, tagged `branch-<name>-<commit>`. It needs the branch to have this
+  workflow: merge `main` into an older one. An image published for the first
+  time may start out private: its package has to be made public before others
+  can pull it.
 - **`verify-*`** are those checks: the backend tests, migration check, lock
   check and dependency audit (also weekly), an API contract run (Schemathesis checking
   the API against its own `/openapi.json`, with the same requests every time;

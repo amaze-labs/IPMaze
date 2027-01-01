@@ -1382,3 +1382,52 @@ def test_a_bridge_never_stays_on_a_node_the_vm_left(api, first, how):
             write, lambda: api.c.post(f"/api/interfaces/{nic}/bridge", json={"bridge_interface_id": bridge}))
         assert r.status_code >= 400, r.text
     assert _rows(InterfaceBridge) == []
+
+
+@pytest.fixture
+def panel(api, sockets) -> str:
+    """A patch panel of four, and `a[0]` of `sockets` cabled to `b[0]`."""
+    site = api.c.get("/api/sites").json()[0]["id"]
+    made = api._post("/api/in-line-devices", {"site_id": site, "kind": "patch_panel", "name": "panel", "positions": 4})
+    api._post(f"/api/appliances/{sockets['sw'][0]}/ports/{sockets['a'][0]}/link", {"peer_port_id": sockets["b"][0]})
+    return made["id"]
+
+
+@pytest.mark.parametrize("first", ["another cable", "fewer positions"])
+def test_a_position_is_taken_by_one_cable(api, sockets, panel, first):
+    """#749: two cables to one position, and a panel that shrinks under one."""
+    from db_lock import lock_row
+    from models import HostLink, InLineDevice, InLineStep
+
+    user_id = _user_id(api)
+
+    def write(s):
+        lock_row(s, InLineDevice, UUID(panel), key_share=True)
+        if first == "fewer positions":
+            s.get(InLineDevice, UUID(panel)).positions = 2
+            return
+        a, b = sorted(sockets["nics"][:2])
+        link = HostLink(interface_a_id=UUID(a), interface_b_id=UUID(b), user_id=user_id)
+        s.add(link)
+        s.flush()
+        s.add(InLineStep(device_id=UUID(panel), position=4, step=0, host_link_id=link.id))
+
+    url = f"/api/appliances/{sockets['sw'][0]}/ports/{sockets['a'][0]}/link/path"
+    r = _while_another_writes(write, lambda: api.c.put(url, json={"path": [{"device_id": panel, "position": 4}]}))
+    want = (409, "path_position_taken") if first == "another cable" else (422, "path_position_missing")
+    assert (r.status_code, r.json()["code"] if want[0] == 409 else want[1]) == want, r.text
+    assert want[1] in r.text
+
+
+def test_a_panel_never_shrinks_under_a_cable(api, sockets, panel):
+    from db_lock import lock_row
+    from models import ApplianceLink, InLineDevice, InLineStep
+
+    link = _rows(ApplianceLink)[0].id
+
+    def write(s):
+        lock_row(s, InLineDevice, UUID(panel), key_share=True)
+        s.add(InLineStep(device_id=UUID(panel), position=4, step=0, appliance_link_id=link))
+
+    r = _while_another_writes(write, lambda: api.c.put(f"/api/in-line-devices/{panel}", json={"positions": 2}))
+    assert (r.status_code, r.json()["code"]) == (409, "in_line_position_used")

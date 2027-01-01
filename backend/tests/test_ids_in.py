@@ -76,6 +76,7 @@ SHORT = {
     ("routers/search.py", "_hosts_at", "some"): "a subquery",
     ("routers/search.py", "_told", "select(Network.id)"): "a subquery",
     ("routers/search.py", "_appliance_ways", "self.appliance_kinds"): "a closed set",
+    ("routers/search.py", "reasons", "self.in_line_kinds"): "a closed set",
     ("routers/search.py", "reasons", "around"): "the subnets one address can be in, 33 or 129",
     ("routers/search.py", "site", "prefixes(self.address)"): "the same",
     ("routers/search_choices.py", "_elsewhere", "mesh"): "a subquery",

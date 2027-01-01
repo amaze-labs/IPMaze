@@ -10,6 +10,7 @@ import type {
   ApplianceOverview,
   Cluster,
   HostOverview,
+  InLineOverview,
   Label,
   Network,
   Overlay,
@@ -20,7 +21,7 @@ import type {
   Vip,
   Wifi,
 } from "@/api/schemas";
-import { applianceAddresses, applianceSearchFields, hostSearchFields, type SearchFields } from "@/lib/inventorySearch";
+import { applianceAddresses, applianceSearchFields, hostSearchFields, inLineSearchFields, type SearchFields } from "@/lib/inventorySearch";
 import { ipInCidr } from "@/lib/ip";
 import { addressContains } from "@/lib/publicAddresses";
 import { repeatedSubnets } from "@/lib/repeatedSubnets";
@@ -45,6 +46,7 @@ export interface SearchLists {
   clusters: Cluster[];
   wifis: Wifi[];
   labels: Label[];
+  inLine: InLineOverview[];
 }
 
 type Kind = SearchHit["kind"];
@@ -83,8 +85,14 @@ function shownAddress(asked: Asked, addresses: (string | null | undefined)[], or
   return best?.address ?? (orFirst ? known[0] : undefined);
 }
 
-/** `applianceKinds`: the kinds the text names in the user's language. */
-export function searchLists(query: string, lists: SearchLists, applianceKinds: string[] = [], limit = SEARCH_LIMIT): SearchAnswer {
+/** `applianceKinds`, `inLineKinds`: the kinds the text names in the user's language. */
+export function searchLists(
+  query: string,
+  lists: SearchLists,
+  applianceKinds: string[] = [],
+  inLineKinds: string[] = [],
+  limit = SEARCH_LIMIT,
+): SearchAnswer {
   const asked = askedFor(query);
   const { address, mac } = asked;
   const rank = (f: SearchFields) => rankOf(asked, f.says, f.about);
@@ -254,6 +262,21 @@ export function searchLists(query: string, lists: SearchLists, applianceKinds: s
     ),
 
     ...named("label", lists.labels),
+    ...first(
+      lists.inLine,
+      (d) => d.name,
+      (d) => rank(inLineSearchFields(d, siteOf(d))) ?? (inLineKinds.includes(d.kind) ? CONTAINS : null),
+      limit,
+    ).map(
+      (d): SearchHit => ({
+        kind: "in-line-device",
+        id: d.id,
+        name: d.name,
+        type: d.kind,
+        model: d.model || undefined,
+        site: d.model ? undefined : siteOf(d),
+      }),
+    ),
   ];
   return { address, hits };
 }

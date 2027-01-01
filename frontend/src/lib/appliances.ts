@@ -93,12 +93,12 @@ export const isAirPort = (a: Pick<ApplianceOverview, "kind" | "wireless_path">, 
   !!airUplink(a) && isIntrinsicUplink(p, a.kind);
 
 /** "4, 7–14, 26" */
-export function numberRanges(ns: number[]): string {
+export function numberRanges(ns: number[], prefix = ""): string {
   const out: [number, number][] = [];
   for (const n of [...ns].sort((a, b) => a - b)) {
     const last = out[out.length - 1];
     if (last && n === last[1] + 1) last[1] = n;
     else out.push([n, n]);
   }
-  return out.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(", ");
+  return out.map(([a, b]) => `${prefix}${a === b ? a : `${a}–${b}`}`).join(", ");
 }
