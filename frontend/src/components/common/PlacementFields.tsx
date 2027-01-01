@@ -15,6 +15,7 @@ export function PlacementFields({
   selfId,
   nodeIds,
   primaryId,
+  isDisabled,
   onChange,
 }: {
   /** The host being edited: never its own node. */
@@ -22,6 +23,7 @@ export function PlacementFields({
   nodeIds: string[];
   /** The current node, "" = unknown. Always within `nodeIds`. */
   primaryId: string;
+  isDisabled?: boolean;
   onChange: (nodeIds: string[], primaryId: string) => void;
 }) {
   const { t } = useTranslation(["hosts", "common"]);
@@ -43,6 +45,7 @@ export function PlacementFields({
         <>
           <EntityMultiPicker<Choice>
             id="placement-nodes"
+            isDisabled={isDisabled || undefined}
             ariaLabel={t("hostForm.placementNodes")}
             items={items}
             remote={nodes.remote}
@@ -70,6 +73,7 @@ export function PlacementFields({
                     type="button"
                     role="radio"
                     aria-checked={isPrimary}
+                    disabled={isDisabled}
                     onClick={() => onChange(nodeIds, id)}
                     className={
                       "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +

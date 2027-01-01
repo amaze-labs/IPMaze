@@ -152,6 +152,7 @@ export function EntityMultiPicker<T extends object>({
                 <span className="min-w-0 truncate">{renderChip(item)}</span>
                 <CloseButton
                   aria-label={t("common:actions.remove")}
+                  isDisabled={isDisabled}
                   onPress={() => remove(key)}
                   className="size-4 shrink-0 bg-transparent text-current opacity-60 hover:opacity-100"
                 />

@@ -887,6 +887,8 @@ export function HostFormModal({
   });
 
   useEffect(() => {
+    // An answer still on its way belongs to the form that asked.
+    clusterHosts.reset();
     if (isOpen) {
       reset(host ? fromHost(host) : emptyForm());
       setIfaceOrder(null);
@@ -1031,6 +1033,7 @@ export function HostFormModal({
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["interface-bridges"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       // The site overview aggregates this (allocation, hosts, appliances).
       queryClient.invalidateQueries({ queryKey: ["sites"] });
@@ -1293,6 +1296,8 @@ export function HostFormModal({
                             id="host-cluster"
                             ariaLabel={t("common:fields.cluster")}
                             items={allClusters}
+                            // One choice at a time: its answer may take it back.
+                            isDisabled={clusterHosts.isPending || undefined}
                             value={field.value}
                             onChange={(id) => {
                               const before = field.value;
@@ -1333,6 +1338,7 @@ export function HostFormModal({
                         selfId={host?.id}
                         nodeIds={watchedParentIds}
                         primaryId={watchedPrimary}
+                        isDisabled={clusterHosts.isPending}
                         onChange={(ids, primary) => {
                           setValue("parent_host_ids", ids, { shouldDirty: true });
                           setValue("parent_host_id", primary, { shouldDirty: true });
@@ -1734,7 +1740,8 @@ export function HostFormModal({
                                             variant="ghost"
                                             size="sm"
                                             className="h-7 px-2 min-w-0 text-default-400 hover:text-danger rounded-full"
-                                            isDisabled={!canWrite || cutOff}
+                                            // A cable is removed by its record: not before it is read.
+                                            isDisabled={!canWrite || cutOff || (!air && (onPort ? !link : !onHost))}
                                             onPress={() =>
                                               setUnplugging(
                                                 air

@@ -190,6 +190,7 @@ export function HostDetailsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["interface-bridges"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       // The site overview aggregates this (allocation, hosts, appliances).
       queryClient.invalidateQueries({ queryKey: ["sites"] });
