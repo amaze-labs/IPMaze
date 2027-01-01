@@ -25,7 +25,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import String, and_, case, cast, literal, or_, union_all
+from sqlalchemy import Integer, String, and_, case, cast, literal, or_, union_all
 from sqlalchemy.orm import aliased
 from sqlmodel import Session, func, select
 
@@ -33,7 +33,7 @@ from api_errors import api_error
 from db_types import folded, ids_in, position_of
 from dependencies import RequestContext, get_context, get_session
 from models import (
-    AP_UPLINK_PORT_NUMBER, CLOUD_ADDRESS_KINDS, CLOUD_APPLIANCE_KINDS, NETWORK_KIND_MESH, ApplianceLink, ApplianceParent, AppliancePort,
+    AP_UPLINK_PORT_NUMBER, CLOUD_ADDRESS_KINDS, CLOUD_APPLIANCE_KINDS, NETWORK_KIND_MESH, PORT_PLUGS, ApplianceLink, ApplianceParent, AppliancePort,
     Bond, Cluster, Host, HostLink, HostParent, Interface, InterfaceBridge, Network, NetworkAppliance, Overlay,
     PublicAddress, Site, Uplink, Vip, broadcasting, same_plug,
 )
@@ -272,8 +272,9 @@ class _Choices(_Search):
         ]
         stmt = self._interfaces(*first).where(
             Host.kind == "physical", Interface.represents_bond_id.is_(None), Interface.wifi_id.is_(None),
-            # A mesh's interface is a tunnel: no cable.
-            or_(Network.id.is_(None), Network.kind != NETWORK_KIND_MESH),
+            # A mesh's interface is a tunnel: no cable. So is one on a network
+            # the caller can't see: on a site's, they wouldn't see it either.
+            or_(Interface.network_id.is_(None), Network.kind != NETWORK_KIND_MESH),
             *(Interface.id.not_in(ends) for ends in cabled), *fits,
         )
         if self.about.interface_id is not None:
@@ -336,6 +337,42 @@ class _Choices(_Search):
 
     # -------------------------------------------------------------- hosts
 
+    def _host_says(self) -> list:
+        """For each word, whether it is in a host's own name or description."""
+        return [
+            or_(position_of(folded(Host.hostname), w) > 0, func.coalesce(position_of(folded(Host.description), w), 0) > 0)
+            for w in self.words
+        ]
+
+    def _host_ways(self):
+        """And by every word, each in what the host says or in the name of
+        its site: the sites that say one are read, then the hosts there."""
+        yield from super()._host_ways()
+        if not self.words or self.words == [self.text]:
+            return
+        said = self._host_says()
+        yield self._mine(select(Host.id.label("id"), literal(CONTAINS, Integer).label("rank")), Host).where(*said)
+        named = [(position_of(folded(Site.name), w) > 0) for w in self.words]
+        sites = {
+            site_id: says for site_id, *says in self.session.exec(
+                self._mine(select(Site.id, *(n.label(f"w{i}") for i, n in enumerate(named))), Site).where(or_(*named))
+            )
+        }
+        if not sites:
+            return
+
+        def fits(at: dict[UUID, UUID]) -> list[UUID]:
+            own = {
+                host_id: says for host_id, *says in self.session.exec(
+                    select(Host.id, *(s.label(f"w{i}") for i, s in enumerate(said))).where(ids_in(self.session, Host.id, at))
+                )
+            }
+            return [i for i, site_id in at.items() if i in own and all(a or b for a, b in zip(own[i], sites[site_id]))]
+
+        # What no site says, the host does.
+        alone = [s for s, *says in zip(said, *sites.values()) if not any(says)]
+        yield from self._known(Host, self._hosts_at(sites, *alone, fits=fits))
+
     def host(self) -> Found:
         return [("host", self._first(Host, Host.hostname, self._host_ways))]
 
@@ -353,14 +390,10 @@ class _Choices(_Search):
     def mesh_peer(self) -> Found:
         """Who may route a site into a mesh: its hosts, its appliances."""
         site = self._get(Site, self.about.site_id, "site_not_found")
-        said = [
-            or_(position_of(folded(Host.hostname), w) > 0, position_of(folded(Host.description), w) > 0)
-            for w in self.words
-        ]
         appliances = self._appliances().where(
             NetworkAppliance.site_id == site.id, NetworkAppliance.kind.not_in(CLOUD_APPLIANCE_KINDS),
         )
-        return [("host", list(self._hosts_at([site.id], *said))), ("appliance", self._ids(appliances))]
+        return [("host", list(self._hosts_at([site.id], *self._host_says()))), ("appliance", self._ids(appliances))]
 
     def record(self) -> Found:
         a = NetworkAppliance
@@ -368,15 +401,17 @@ class _Choices(_Search):
 
     # -------------------------------------------------------------- bonds
 
-    def _bond_media(self) -> Any:
-        """Every bond's members in their order (`_members_of`), by place."""
+    def _bond_media(self, *bond: UUID) -> Any:
+        """The members of every bond, or of this one, in their order
+        (`_members_of`), by place, and the plug each takes (`same_plug`)."""
         def members(model: Any, *tail: Any) -> Any:
             place = func.row_number().over(
                 partition_by=model.bond_id, order_by=(model.bond_order.is_(None), model.bond_order, *tail),
             )
-            return self._mine(select(model.bond_id, place.label("place"), model.media), model).where(
-                model.bond_id.is_not(None)
-            )
+            plug = case(*((model.media.in_(types), i) for i, types in enumerate(PORT_PLUGS)), else_=-1)
+            return self._mine(
+                select(model.bond_id, place.label("place"), model.media, plug.label("plug")), model,
+            ).where(model.bond_id.is_not(None), *(model.bond_id == b for b in bond))
 
         return union_all(
             members(AppliancePort, AppliancePort.number), members(Interface, Interface.name, Interface.ip),
@@ -398,17 +433,32 @@ class _Choices(_Search):
             stmt = stmt.where(Bond.appliance_id.is_not(None))
         owner = func.coalesce(NetworkAppliance.name, Host.hostname)
         stmt, rank = self._typed(stmt, [folded(owner), folded(Bond.name)])
-        first = []
-        ends = self._bond_media()
-        pairs = [
-            and_(ends.c.place == place, ends.c.media.is_not(None), ends.c.media.not_in(same_plug(media)))
-            for place, media in enumerate(self.own, 1) if media
-        ]
-        if pairs:
-            first = [case((Bond.id.in_(select(ends.c.bond_id).where(or_(*pairs))), 1), else_=0)]
-        return [("bond", self._ids(stmt.order_by(*first, *rank, folded(owner), folded(Bond.name), Bond.id)))]
+        near, far = self._bond_media(own.id), self._bond_media()
+        two_plugs = select(far.c.bond_id).join(near, near.c.place == far.c.place).where(
+            near.c.media.is_not(None), far.c.media.is_not(None), or_(near.c.plug != far.c.plug, near.c.plug == -1),
+        )
+        last = case((Bond.id.in_(two_plugs), 1), else_=0)
+        return [("bond", self._ids(stmt.order_by(last, *rank, folded(owner), folded(Bond.name), Bond.id)))]
 
     # --------------------------------------------------- public addresses
+
+    def _ports(self, *where: Any) -> Any:
+        """The scope's ports with what each is named by. `ranked` is the name
+        of an unnumbered one, with its rank when it shares its media on its
+        appliance: the rule of `unnumbered_indexes` and `port_name`, in SQL.
+        In the same read as the rest: a join to the ranks takes SQLite minutes."""
+        a, p = NetworkAppliance, AppliancePort
+        free = and_(p.printed_number.is_(None), or_(a.kind != "ap", p.number != AP_UPLINK_PORT_NUMBER))
+        group = {"partition_by": (p.appliance_id, p.media, free)}
+        rank = " " + cast(func.row_number().over(**group, order_by=p.number), String)
+        ranked = case((
+            and_(free, func.coalesce(p.label, "") == ""),
+            func.coalesce(p.media, "Unnumbered port") + case((func.count().over(**group) > 1, rank), else_=""),
+        ))
+        return self._mine(select(
+            p.id, p.number, p.label, p.media, p.role, p.printed_number, (p.number_prefix + cast(p.printed_number, String)).label("printed"),
+            a.id.label("owner_id"), a.name.label("owner"), (ranked if self.words else literal(None, String)).label("ranked"),
+        ), p).join(a, a.id == p.appliance_id).where(*where).subquery()
 
     def address_holder(self) -> Found:
         """Who may have a public address of a site: first what usually does,
@@ -418,17 +468,21 @@ class _Choices(_Search):
         site = None if self.about.site_id is None else self._get(Site, self.about.site_id, "site_not_found")
         near = self._near(site and site.id)
         whole = self.everything or site is None or site.cloud
-        a, p = NetworkAppliance, AppliancePort
+        a = NetworkAppliance
         components = self._ids(self._appliances().where(a.kind.in_(CLOUD_ADDRESS_KINDS), *near))
 
+        p = self._ports(*near, *([] if whole else [a.kind == "router"])).c
+        names = [folded(p.label), folded(p.printed), func.lower(p.ranked)]
         stmt, rank = self._typed(
-            self._mine(select(p.id), p).join(a, a.id == p.appliance_id).where(*near),
-            [folded(a.name), folded(p.label), folded(p.number_prefix + cast(p.printed_number, String))],
+            select(p.id), [folded(p.owner), *names],
             [literal("port ") + cast(p.printed_number, String), func.lower(p.media), func.lower(p.role)],
         )
-        if not whole:
-            stmt = stmt.where(a.kind == "router")
-        ports = self._ids(stmt.order_by(case((p.role == "wan", 0), else_=1), *rank, folded(a.name), a.id, p.number))
+        # The one named in full, before those that only have its words: "21" is in "sw-21" too.
+        full = or_(*(folded(p.owner) + " " + n == " ".join(self.words) for n in (*names, "port " + names[1])))
+        first = [case((full, 0), else_=1)] if self.words else []
+        ports = self._ids(stmt.order_by(
+            *first, case((p.role == "wan", 0), else_=1), *rank, folded(p.owner), p.owner_id, p.number,
+        ))
 
         stmt = self._interfaces().where(Interface.bond_id.is_(None))
         if not whole:

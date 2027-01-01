@@ -298,6 +298,46 @@ def test_what_an_access_point_may_go_through(filled):  # noqa: F811
         {"through": [], **cable}, {"through": ["ap-1"], **cable}, {"through": ["ap-2", "ap-1"], **cable}, None]
 
 
+# ------------------------------------------- a host's name and its site
+
+
+def test_a_host_is_found_by_its_name_and_its_site(filled):  # noqa: F811
+    """The site it is shown at: its addresses', else its node's, else its
+    cluster's (`derive_host_sites`)."""
+    add(
+        m.Cluster(id=uid("k8s"), name="k8s", type="kubernetes"),
+        m.Host(id=uid("k8s-1"), hostname="k8s-1", kind="physical", role="server", cluster_id=uid("k8s")),
+        nic("k8s-1", "eth0", "a-20", ip="10.20.0.201"),
+        m.Host(id=uid("k8s-2"), hostname="k8s-2", kind="physical", role="server", cluster_id=uid("k8s"),
+               description="Spare node"),
+    )
+    rows = ask(filled, "host")["choices"]
+    sites = {r["site"] for r in rows if "site" in r}
+    assert len(sites) > 1
+    shown = {r["id"]: r.get("site") for r in rows}
+    assert [shown[str(uid(n))] for n in ("nas-a", "vm-on-node", "k8s-2")] == ["site-a"] * 3
+    for row in rows:
+        for site in sites:
+            for q in (f"{row['name']} {site}", f"{site.upper()} · {row['name']}"):
+                found = [r["id"] for r in ask(filled, "host", q=q)["choices"]]
+                assert (row["id"] in found) == (row.get("site") == site), q
+    # Each word where it is: the site's, the description, the name.
+    assert offered(filled, "host", q="a k8s spare site") == ["k8s-2"]
+    assert offered(filled, "record", q="k8s-2 site-a") == ["k8s-2"]
+    # All of them the host's own: no site has to say one.
+    assert offered(filled, "host", q="node k8s") == ["k8s-2"]
+    assert offered(filled, "host", q="k8s-2 site-a nowhere") == []
+    # Half typed: what parts the two is not a word.
+    assert offered(filled, "host", q="nas-01 ·") == ["nas-01", "nas-01", "nas-010"]
+
+
+def test_the_site_of_a_host_is_searched_only_where_it_is_seen(shared, erin, keep):  # noqa: F811
+    assert offered(shared, "host", q="nas-01 site-a") == ["nas-01"]
+    keep(uid("site-b"))
+    assert offered(erin, "host", q="nas-01 site-b") == ["nas-01"]
+    assert offered(erin, "host", q="nas-01 site-a") == []
+
+
 # ---------------------------------------------------------------- bonds
 
 
@@ -320,6 +360,27 @@ def test_the_other_end_of_a_bond(filled):  # noqa: F811
     assert rows[0]["members"] == [{"media": "SFP28", "speed": "25G"}, {"media": "RJ45"}]
     # Both of the others start with a fiber end, and this one is copper.
     assert offered(filled, "bond", bond_id=uid("copper")) == ["nas-01/other-host", "node-1/host-bond", "sw-core/fiber"]
+
+
+def test_a_bond_of_any_number_of_members_has_another_end(filled):  # noqa: F811
+    """One condition per member was more than SQLite takes."""
+    n = 600
+
+    def bond(name, **kw):
+        return m.Bond(id=uid(name), name=name, mode="802.3ad", **kw)
+
+    def ports(appliance, name, **last):
+        return [port(appliance, 100 + i, bond_id=uid(name), bond_order=i, **({"media": "SFP+"} | (last if i == n - 1 else {})))
+                for i in range(n)]
+
+    add(
+        bond("wide", host_id=uid("node-1")), bond("a-last", appliance_id=uid("rt-a")), bond("z-same", appliance_id=uid("sw-core")),
+        *(nic("node-1", f"w{i:03}", bond_id=uid("wide"), bond_order=i, media="SFP28") for i in range(n)),
+        *ports("rt-a", "a-last", media="RJ45"), *ports("sw-core", "z-same", media=None),
+    )
+    # Only the last pair of the first one is of two plugs.
+    assert offered(filled, "bond", bond_id=uid("wide")) == ["sw-core/z-same", "rt-a/a-last"]
+    assert offered(filled, "bond", bond_id=uid("a-last")) == ["sw-core/z-same", "node-1/wide"]
 
 
 # ----------------------------------------------------- public addresses
@@ -353,6 +414,54 @@ def test_a_port_is_found_by_the_number_its_device_prints(filled):  # noqa: F811
     assert "number_prefix" not in row["port"]
 
 
+def test_an_unnumbered_port_is_found_by_the_name_it_is_shown_with(filled):  # noqa: F811
+    """Its media and its rank (`_port_name.py`), however many there are."""
+    add(*(port("sw-core", n, media="SFP+", printed_number=None) for n in range(10, 38)))
+    change(m.AppliancePort, "sw-core/12", label="to the roof")
+    change(m.AppliancePort, "sw-core/13", printed_number=1)
+    add(
+        port("sw-core", 40, media="USB", printed_number=None),
+        port("sw-core", 41, printed_number=None), port("sw-core", 42, printed_number=None),
+        m.NetworkAppliance(id=uid("ap-z"), name="ap-z", kind="ap", site_id=uid("site-a")),
+        port("ap-z", 0, media="RJ45"), *(port("ap-z", n, media="RJ45", printed_number=None) for n in (1, 2)),
+    )
+    site = {"site_id": uid("site-a"), "all": True}
+    ports = [r for r in ask(filled, "address_holder", q="sw-core SFP+ 21", **site)["choices"] if "port" in r]
+    assert [(r["owner"], r["port"]["number"], r["port"]["unnumbered_index"]) for r in ports] == [("sw-core", 31, 21)]
+    # Every one that has a rank, by the name the API's own answer gives it.
+    with Session(engine) as s:
+        ids = list(s.exec(select(m.AppliancePort.id).where(
+            m.AppliancePort.appliance_id.in_([uid("sw-core"), uid("ap-z")]))))
+    rows = ask(filled, "address_holder", chosen=ids, **site)["chosen"]
+    ranked = [r for r in rows if "unnumbered_index" in r["port"] and "label" not in r["port"]]
+    assert len(ranked) == 26 + 2 + 2
+    for r in ranked:
+        name = f"{r['owner']} {r['port'].get('media', 'Unnumbered port')} {r['port']['unnumbered_index']}"
+        assert ask(filled, "address_holder", q=name, **site)["choices"][0]["id"] == r["id"], name
+    assert offered(filled, "address_holder", q="SFP+ 2", **site)[0] == "sw-core/11"
+    # Not by a rank nobody is shown: the labelled one's, the access point's uplink's.
+    assert offered(filled, "address_holder", q="SFP+ 3", **site) == ["sw-core/23", "sw-core/33"]
+    assert offered(filled, "address_holder", q="ap-z RJ45 3", **site) == []
+    # A lone one has no rank, and an empty label is none.
+    add(port("ap-z", 3, printed_number=None))
+    assert offered(filled, "address_holder", q="ap-z unnumbered port", **site) == ["ap-z/3"]
+    change(m.AppliancePort, "sw-core/31", label="")
+    assert offered(filled, "address_holder", q="sw-core SFP+ 21", **site) == ["sw-core/31"]
+
+
+def test_a_port_named_in_full_comes_first(filled):  # noqa: F811
+    """Each word is in all of them: "21" is in the appliance's own name."""
+    add(
+        m.NetworkAppliance(id=uid("sw-21"), name="sw-21", kind="switch", site_id=uid("site-a")),
+        *(port("sw-21", n, media="SFP+", printed_number=None) for n in range(1, 29)),
+        *(port("sw-21", 30 + n, printed_number=21, number_prefix=f"{n}/") for n in range(1, 29)),
+        *(port("sw-21", 60 + n, printed_number=n) for n in range(1, 29)),
+    )
+    for q, number in (("sw-21 SFP+ 21", 21), ("SW-21 · SFP+ 28", 28), ("sw-21 Port 21", 81), ("sw-21 28/21", 58)):
+        rows = ask(filled, "address_holder", q=q, all=True)["choices"]
+        assert rows[0]["port"]["number"] == number, q
+
+
 # ---------------------------------------------------------- who may see
 
 
@@ -375,11 +484,12 @@ def test_kept_to_a_site_nothing_hidden_is_offered_or_told(shared, erin, keep):  
     keep(uid("site-b"))
     port_b = {"port_id": uid("rt-b/1")}
     answer = ask(erin, "interface", chosen=[uid("nas-b/far"), uid("gw/tun"), uid("nas-a/eth0"), uid("rt-a")], **port_b)
-    assert [label(r) for r in answer["choices"]] == ["gw/eth0", "gw/tun", "nas-01/eth0"]
-    # Of an interface on a mesh they aren't told about, no address.
-    tunnel = answer["choices"][1]
+    # A tunnel takes no cable, whether or not they see its mesh.
+    assert [label(r) for r in answer["choices"]] == ["gw/eth0", "nas-01/eth0"]
+    # One the form already has is still named; of its mesh and its address, nothing.
+    (tunnel,) = answer["chosen"]
+    assert label(tunnel) == "gw/tun"
     assert tunnel["hidden"] and not {"address", "addressing", "subnet"} & tunnel.keys()
-    assert answer["chosen"] == [tunnel]
     for q in ("10.30.0.77", "10.30", "100.64", "nord", "site-a", "node-1"):
         assert offered(erin, "interface", q=q, **port_b) == [], q
     # The cable of the access point ends at a switch of a site they don't see.
@@ -496,6 +606,8 @@ def test_the_statements_grow_neither_with_the_workspace_nor_with_the_rows(filled
         ("appliance", {"port_id": uid("rt-a/2")}), ("uplink", {"appliance_id": uid("ap-hall")}),
         ("bridge", {"interface_id": uid("node-1/eth0")}), ("address_holder", {"site_id": uid("site-a"), "all": True}),
         ("mesh_peer", {"site_id": uid("site-a"), "network_id": uid("mesh-1")}),
+        # Each site says other words of these, and each host the rest.
+        ("host", {"q": "site 0 1 2 3 4 5"}), ("record", {"q": "site 0 1 2 3 4 5"}),
     )
 
     def statements() -> dict:
@@ -510,13 +622,18 @@ def test_the_statements_grow_neither_with_the_workspace_nor_with_the_rows(filled
             for purpose, context in asked:
                 ran.clear()
                 ask(filled, purpose, **context)
-                out[purpose] = (len(ran), max(ran))
+                out[purpose, context.get("q")] = (len(ran), max(ran))
             return out
         finally:
             event.remove(engine, "before_cursor_execute", statement)
 
     # One of each first: a kind with no row at all asks less.
-    add(nic("node-1", "vmbr0"), m.NetworkAppliance(name="ap-x", kind="ap", site_id=uid("Étage nord")))
+    add(
+        nic("node-1", "vmbr0"), m.NetworkAppliance(name="ap-x", kind="ap", site_id=uid("Étage nord")),
+        m.Host(id=uid("more-012345"), hostname="more-012345", kind="physical", role="server"),
+        nic("more-012345", "eth0", "a-20", ip="10.20.0.119"),
+        m.Site(name="site 012345"),
+    )
     before = statements()
     more = []
     for i in range(40):
@@ -525,6 +642,7 @@ def test_the_statements_grow_neither_with_the_workspace_nor_with_the_rows(filled
             nic(f"more-{i}", "eth0", "a-20", ip=f"10.20.0.{i + 120}"), nic("node-1", f"vmbr{i + 1}"),
             m.NetworkAppliance(id=uid(f"ap-{i}"), name=f"ap-{i:02}", kind="ap", site_id=uid("Étage nord")),
             m.NetworkAppliance(name=f"sw-{i:02}", kind="switch", site_id=uid("site-a")),
+            m.Site(name=f"site {i:02} {i * 37 % 1000:03}"),
         ]
     add(*more)
     after = statements()
