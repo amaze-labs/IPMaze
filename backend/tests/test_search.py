@@ -33,7 +33,7 @@ def filled(user_client):
 def _in_acme(tenant: str) -> None:
     """Moves everything `fill` saved to the workspace."""
     with Session(engine) as s:
-        for model in (m.Site, m.Cluster, m.Label, m.NetworkAppliance, m.Network, m.Overlay, m.Wifi, m.Host, m.Interface, m.Vip, m.PublicAddress, m.Uplink):
+        for model in (m.Site, m.Cluster, m.Label, m.NetworkAppliance, m.AppliancePort, m.Network, m.Overlay, m.Wifi, m.Host, m.Interface, m.Vip, m.PublicAddress, m.Uplink):
             if "tenant_id" in model.model_fields:
                 for row in s.exec(select(model)):
                     row.tenant_id = UUID(tenant)

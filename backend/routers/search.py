@@ -331,6 +331,20 @@ class _Search:
         known = [i for i in ids if i is not None]
         return dict(self.session.exec(select(column, name).where(ids_in(self.session, column, known))).all())
 
+    def _places(self, networks: dict[UUID, Network]) -> dict[UUID, SearchPlace]:
+        """Where each of these is, for a subnet the workspace has again."""
+        named = [networks[i] for i, (anywhere, _) in self._twice(list(networks)).items() if anywhere]
+        sites = self._names(Site.id, Site.name, (n.site_id for n in named))
+        cloud = self._names(NetworkAppliance.id, NetworkAppliance.name, (n.cloud_network_id for n in named))
+        overlays = self._names(Overlay.network_id, Overlay.name, (n.id for n in named if n.kind == NETWORK_KIND_MESH))
+        out = {}
+        for n in named:
+            if n.kind == NETWORK_KIND_MESH:
+                out[n.id] = SearchPlace(mesh=True, overlay=overlays.get(n.id))
+            elif n.site_id in sites or n.cloud_network_id in cloud:
+                out[n.id] = SearchPlace(site=sites.get(n.site_id), cloud_network=cloud.get(n.cloud_network_id))
+        return out
+
     # ----------------------------------------------------------- the kinds
 
     def site(self) -> list[SearchHit]:
@@ -408,26 +422,17 @@ class _Search:
         rows = self._page(Network, Network.subnet, reasons)
         if not rows:
             return []
-        twice = {i for i, (anywhere, _) in self._twice(list(rows)).items() if anywhere}
-        named = [rows[i] for i in rows if i in twice]
-        sites = self._names(Site.id, Site.name, (n.site_id for n in named))
-        cloud = self._names(NetworkAppliance.id, NetworkAppliance.name, (n.cloud_network_id for n in named))
-        overlays = self._names(Overlay.network_id, Overlay.name, (n.id for n in named if n.kind == NETWORK_KIND_MESH))
+        places = self._places(rows)
         out = []
         for n in rows.values():
-            place = None
-            if n.id in twice and n.kind == NETWORK_KIND_MESH:
-                place = SearchPlace(mesh=True, overlay=overlays.get(n.id))
-            elif n.id in twice and (n.site_id in sites or n.cloud_network_id in cloud):
-                place = SearchPlace(site=sites.get(n.site_id), cloud_network=cloud.get(n.cloud_network_id))
             holds = n.subnet in around
             out.append(SearchHit(
-                kind="network", id=n.id, name=n.subnet, vlan=n.vlan, place=place,
+                kind="network", id=n.id, name=n.subnet, vlan=n.vlan, place=places.get(n.id),
                 **({"found": "network", "address": self.address} if holds else {"gateway": n.gateway or None}),
             ))
         return out
 
-    def _hosts_at(self, site_ids: list[UUID]) -> dict[UUID, int]:
+    def _hosts_at(self, site_ids: list[UUID], *where: Any) -> dict[UUID, int]:
         """The hosts at these sites, as the overview derives a host's site
         (`load_host_sites`): enough of them, by name, for a page of hits."""
         # Whoever may be there: by a network, by a public address of an
@@ -457,7 +462,7 @@ class _Search:
             select(HostParent.vm_host_id).where(HostParent.parent_host_id.in_(some), silent(HostParent.vm_host_id)),
             select(peer.id).where(peer.cluster_id.in_(clusters), silent(peer.id)),
         ).subquery()
-        stmt = self._mine(select(Host.id), Host).where(Host.id.in_(select(maybe.c[0])))
+        stmt = self._mine(select(Host.id), Host).where(Host.id.in_(select(maybe.c[0])), *where)
         stmt = stmt.order_by(folded(Host.hostname), Host.id)
         wanted, there = set(site_ids), []
         for block in (stmt.limit(_SITE_BLOCK), stmt.offset(_SITE_BLOCK)):
@@ -468,27 +473,27 @@ class _Search:
                 break
         return dict.fromkeys(there[:self.limit], CONTAINS)
 
-    def host(self) -> list[SearchHit]:
-        def reasons():
-            yield self._mine(self._says(Host.id, Host.hostname), Host)
-            yield self._mine(self._about(Host.id, Host.description), Host)
-            yield self._mine(
-                self._about(HostLabel.host_id, Label.name).join(Label, Label.id == HostLabel.label_id), Label
-            )
-            yield self._told(
-                self._mine(self._says(Interface.host_id, Interface.ip, fold=func.lower), Interface), Interface.network_id
-            )
-            yield self._mine(self._says(Interface.host_id, Interface.mac, fold=func.lower), Interface)
-            yield self._mine(
-                self._says(Interface.host_id, PublicAddress.address, fold=func.lower)
-                .join(Interface, Interface.id == PublicAddress.interface_id), PublicAddress,
-            )
-            named = self.session.exec(
-                self._mine(select(Site.id), Site).where(position_of(folded(Site.name), self.text) > 0)
-            ).all()
-            yield from self._known(Host, (self._hosts_at(named) if named else {}) | self._machine("host"))
+    def _host_ways(self):
+        yield self._mine(self._says(Host.id, Host.hostname), Host)
+        yield self._mine(self._about(Host.id, Host.description), Host)
+        yield self._mine(
+            self._about(HostLabel.host_id, Label.name).join(Label, Label.id == HostLabel.label_id), Label
+        )
+        yield self._told(
+            self._mine(self._says(Interface.host_id, Interface.ip, fold=func.lower), Interface), Interface.network_id
+        )
+        yield self._mine(self._says(Interface.host_id, Interface.mac, fold=func.lower), Interface)
+        yield self._mine(
+            self._says(Interface.host_id, PublicAddress.address, fold=func.lower)
+            .join(Interface, Interface.id == PublicAddress.interface_id), PublicAddress,
+        )
+        named = self.session.exec(
+            self._mine(select(Site.id), Site).where(position_of(folded(Site.name), self.text) > 0)
+        ).all()
+        yield from self._known(Host, (self._hosts_at(named) if named else {}) | self._machine("host"))
 
-        rows = self._page(Host, Host.hostname, reasons)
+    def host(self) -> list[SearchHit]:
+        rows = self._page(Host, Host.hostname, self._host_ways)
         if not rows:
             return []
         interfaces: dict[UUID, list[Interface]] = {i: [] for i in rows}
@@ -546,34 +551,33 @@ class _Search:
                 add(i, subnet)
         return out
 
-    def appliance(self) -> list[SearchHit]:
+    def _appliance_ways(self):
         a = NetworkAppliance
-
-        def reasons():
-            yield self._mine(self._says(a.id, a.name), a)
-            yield self._mine(self._about(a.id, a.description), a)
-            yield self._mine(self._about(a.id, a.model), a)
-            yield self._mine(self._about(a.id, Site.name).join(Site, Site.id == a.site_id), a)
-            yield self._told(
-                self._mine(self._says(a.id, a.management_ip, fold=func.lower), a), a.management_network_id
-            )
-            yield self._mine(self._says(a.id, a.management_mac, fold=func.lower), a)
-            own = ApplianceAddress
-            yield self._told(self._mine(
-                self._says(own.appliance_id, own.ip, fold=func.lower).join(a, a.id == own.appliance_id), a
-            ), own.network_id)
-            port = AppliancePort
+        yield self._mine(self._says(a.id, a.name), a)
+        yield self._mine(self._about(a.id, a.description), a)
+        yield self._mine(self._about(a.id, a.model), a)
+        yield self._mine(self._about(a.id, Site.name).join(Site, Site.id == a.site_id), a)
+        yield self._told(
+            self._mine(self._says(a.id, a.management_ip, fold=func.lower), a), a.management_network_id
+        )
+        yield self._mine(self._says(a.id, a.management_mac, fold=func.lower), a)
+        own = ApplianceAddress
+        yield self._told(self._mine(
+            self._says(own.appliance_id, own.ip, fold=func.lower).join(a, a.id == own.appliance_id), a
+        ), own.network_id)
+        port = AppliancePort
+        yield self._mine(
+            self._says(port.appliance_id, port.mac, fold=func.lower).join(a, a.id == port.appliance_id), a
+        )
+        if self.appliance_kinds:
             yield self._mine(
-                self._says(port.appliance_id, port.mac, fold=func.lower).join(a, a.id == port.appliance_id), a
+                select(a.id.label("id"), literal(CONTAINS, Integer).label("rank"))
+                .where(a.kind.in_(self.appliance_kinds)), a,
             )
-            if self.appliance_kinds:
-                yield self._mine(
-                    select(a.id.label("id"), literal(CONTAINS, Integer).label("rank"))
-                    .where(a.kind.in_(self.appliance_kinds)), a,
-                )
-            yield from self._known(a, self._listed())
+        yield from self._known(a, self._listed())
 
-        rows = self._page(a, a.name, reasons)
+    def appliance(self) -> list[SearchHit]:
+        rows = self._page(NetworkAppliance, NetworkAppliance.name, self._appliance_ways)
         if not rows:
             return []
         addresses = {i: [(x.management_network_id, x.management_ip)] for i, x in rows.items()}

@@ -24,7 +24,7 @@ Cross-resource uniqueness:
 from itertools import count
 from uuid import UUID
 
-from typing import Optional
+from typing import Annotated, Optional
 
 import vlan_ranges
 from fastapi import APIRouter, Depends, Query
@@ -117,6 +117,7 @@ from routers._public_addresses import (
 )
 from routers._router_pair import refuse_leaving_vips
 from routers._scope import owner_fields, scope_list, scoped_get
+from routers.search import ApplianceKind
 from routers._wireless_uplink import check_wireless_uplink, hold_access_points, over_air, uplinked_to
 
 from appliance_maintenance import intrinsic_uplink_values
@@ -686,8 +687,27 @@ def read_appliances(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
     external_source: Optional[str] = Query(default=None),
+    kind: Annotated[Optional[list[ApplianceKind]], Query(max_length=8)] = None,
+    site_id: Optional[UUID] = None,
+    network_id: Optional[UUID] = None,
+    wifi_id: Optional[UUID] = None,
 ):
+    """`network_id`: the ones with an address on that network. `wifi_id`: the
+    ones that broadcast that Wi-Fi."""
     statement = scope_list(select(NetworkAppliance), NetworkAppliance, ctx)
+    if kind:
+        statement = statement.where(NetworkAppliance.kind.in_(kind))
+    if site_id is not None:
+        statement = statement.where(NetworkAppliance.site_id == site_id)
+    if network_id is not None:
+        seen = select(Network.id).where(Network.id == network_id)  # a hidden one is on nobody (#742)
+        further = select(ApplianceAddress.appliance_id).where(ApplianceAddress.network_id == network_id)
+        statement = statement.where(
+            or_(NetworkAppliance.management_network_id.in_(seen), NetworkAppliance.id.in_(further))
+        )
+    if wifi_id is not None:
+        on_air = select(ApplianceWifi.appliance_id).where(ApplianceWifi.wifi_id == wifi_id)
+        statement = statement.where(NetworkAppliance.id.in_(on_air))
     if external_source is not None:
         statement = statement.where(
             NetworkAppliance.external_source == external_source
@@ -1522,8 +1542,12 @@ def delete_link(
 def read_links(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
+    host_id: Optional[UUID] = None,
 ):
-    """Flat list of every link in scope — handy for the topology diagram."""
-    return session.exec(
-        scope_list(select(ApplianceLink), ApplianceLink, ctx)
-    ).all()
+    """Flat list of every link in scope, or of the ones that end at one host —
+    handy for the topology diagram."""
+    statement = scope_list(select(ApplianceLink), ApplianceLink, ctx)
+    if host_id is not None:
+        own = select(Interface.id).where(Interface.host_id == host_id)
+        statement = statement.where(ApplianceLink.peer_interface_id.in_(own))
+    return session.exec(statement).all()

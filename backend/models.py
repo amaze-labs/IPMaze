@@ -229,6 +229,17 @@ PORT_MEDIA_SPEEDS: dict[str, tuple[str, ...]] = {
     "USB": (),
 }
 PORT_POE_MEDIA = {"RJ45"}
+# The types that take the same plug (#726): what a picker offers first, never a
+# reason to refuse a cable. Twin: `mediaFit` in frontend/src/lib/portMedia.ts.
+PORT_PLUGS = (("RJ45",), ("SFP", "SFP+", "SFP28"), ("QSFP", "QSFP28"), ("USB",))
+
+
+def same_plug(media: Optional[str]) -> Optional[tuple[str, ...]]:
+    """The types that go with this one; None for a type not recorded, which
+    goes with anything. A cellular modem takes no plug at all."""
+    return None if media is None else next((plugs for plugs in PORT_PLUGS if media in plugs), ())
+
+
 # A host's network port (#726): the same types, less a cellular modem's.
 ALLOWED_INTERFACE_MEDIA = ALLOWED_PORT_MEDIA - PORT_CELLULAR_MEDIA
 # What a PoE port supplies (#583): the standard, never watts — 802.3af

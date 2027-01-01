@@ -1,3 +1,4 @@
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -369,8 +370,11 @@ def update_interface(
 def read_interfaces(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
+    host_id: Optional[UUID] = None,
 ):
     statement = scope_list(select(Interface), Interface, ctx)
+    if host_id is not None:
+        statement = statement.where(Interface.host_id == host_id)
     # Each host's interfaces in their order (#199), hosts kept together.
     return _reads(session, sorted(
         session.exec(statement).all(),

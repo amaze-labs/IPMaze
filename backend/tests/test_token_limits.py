@@ -25,6 +25,7 @@ ALL = t.Limits(frozenset(t.AREAS), frozenset(t.PROPERTIES))
 CLOSED = {
     "/api/site-access",  # what the app's screens ask about a person
     "/api/search",  # a match alone says what a hidden value contains
+    "/api/search/choices",  # the same
 }
 
 
@@ -526,7 +527,7 @@ def test_an_error_names_no_record(limited):
     assert left == {"detail": "network_full", "code": "network_full", "params": {}}
 
 
-@pytest.mark.parametrize("path", ["/api/users/me", "/api/token-limits", "/api/tenants", "/api/search"])
+@pytest.mark.parametrize("path", ["/api/users/me", "/api/token-limits", "/api/tenants", "/api/search", "/api/search/choices?purpose=host"])
 def test_what_is_not_workspace_data_is_closed(limited, path):
     r = limited.get(path, ALL)
     assert r.status_code in (403, 404) and "alice" not in r.text

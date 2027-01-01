@@ -212,6 +212,13 @@ def _reads(app, tenant: str, sites: frozenset[UUID], answer) -> list[tuple[str, 
             with Session(engine) as s:
                 labels = s.exec(select(m.Label.name).where(m.Label.tenant_id == UUID(tenant))).all()
             urls = [f"{path}?label={quote(x)}" for x in labels]
+        if path == "/api/search/choices":
+            about = {"interface": ("interface_id", m.Interface), "appliance": ("interface_id", m.Interface),
+                     "uplink": ("appliance_id", m.NetworkAppliance), "bridge": ("interface_id", m.Interface),
+                     "bond": ("bond_id", m.Bond), "mesh_peer": ("site_id", m.Site)}
+            urls = [f"{path}?purpose={x}&all=true&limit=50" for x in ("host", "node", "record", "address_holder")]
+            urls += [f"{path}?purpose={x}&all=true&limit=50&{name}={i}" for x, (name, model) in about.items()
+                     for i in list(visible[model])[:3]]
         if names:
             model = {"site_id": m.Site, "network_id": m.Network, "host_id": m.Host, "interface_id": m.Interface,
                      "vip_id": m.Vip, "cluster_id": m.Cluster, "label_id": m.Label, "wifi_id": m.Wifi,
