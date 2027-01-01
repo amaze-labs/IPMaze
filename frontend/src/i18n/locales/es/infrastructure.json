@@ -128,7 +128,9 @@
       "linkLag": "equipo ⇄ equipo, LAG"
     },
     "airUplink": "uplink por radio → {{name}}",
-    "airLabel": "{{a}} → {{b}}, por radio"
+    "airLabel": "{{a}} → {{b}}, por radio",
+    "patchPanel": "Panel de parcheo · {{used}} de {{total}} en uso",
+    "through": "por {{path}}"
   },
   "logical": {
     "gw": "gw {{gw}}",
