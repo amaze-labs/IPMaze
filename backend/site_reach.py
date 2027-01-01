@@ -509,8 +509,11 @@ class Reach:
         """Settles that a host with an interface on a network of this site is
         at one of `sites`, wherever its other interfaces are."""
         networks = [n for n in self.rows.every(self._network, (n.id for n in self.rows.by(Network, "site_id", site_id))) if n]
-        for interfaces in self.rows.every(lambda n: self.rows.by(Interface, "network_id", n.id), networks):
-            self._is_at.update(((Host, i.host_id, sites), True) for i in interfaces)
+        found = self.rows.every(lambda n: self.rows.by(Interface, "network_id", n.id), networks)
+        hosts = {i.host_id for interfaces in found for i in interfaces}
+        # Only the scope's own, should an interface point at another's.
+        there = self.rows.every(lambda host_id: self.rows.get(Host, host_id), hosts)
+        self._is_at.update(((Host, h.id, sites), True) for h in there if h)
 
     def _beyond(self, item: At, ways: Iterable[Way]) -> list[At]:
         """The records these ways lead to."""
