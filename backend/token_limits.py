@@ -1560,6 +1560,14 @@ _INVENTORY = (
 )
 
 # path -> what the token must read at all, and the shape of the answer.
+# Who is in the answer says who stands at the site, who has an address there,
+# what is cabled to what, the routers of one VIP and whose the public addresses
+# that come in there are; a virtual router brings the ones of its other networks.
+_AROUND_A_SITE = (
+    "appliances.site_id", "networks.site_id", "appliances.network_ids", "appliances.kind", "ports.links",
+    "appliances.wireless_uplink_id", "vips.appliance_ids", "lines.site_id", *_PUBLIC_OWNER, "lines.appliance_id",
+)
+
 ROUTES: dict[str, Route] = {
     "/api/sites": _route("sites", shape="SiteRead"),
     "/api/sites/{site_id}": _route("sites", shape="SiteRead"),
@@ -1576,14 +1584,19 @@ ROUTES: dict[str, Route] = {
     "/api/hosts/overview": _route("hosts", shape="HostOverview", host_id=(),
                                   network_id=("interfaces.network_id", "interfaces.host_id"),
                                   around_host_id=("interfaces.network_id", "interfaces.host_id",
-                                                  "hosts.parent_host_ids")),
+                                                  "hosts.parent_host_ids"),
+                                  # Its nodes are also those of the appliances shown with it.
+                                  around_site_id=(*_AROUND_A_SITE, "hosts.site_id", "interfaces.network_id",
+                                                  "interfaces.host_id", "hosts.parent_host_ids",
+                                                  "appliances.parent_host_ids")),
     "/api/interfaces": _route("interfaces", shape="InterfaceRead", host_id="interfaces.host_id"),
     "/api/interfaces/{interface_id}": _route("interfaces", shape="InterfaceRead"),
     "/api/appliances": _route("appliances", shape="ApplianceRead", external_source="appliances.external_source",
                               kind="appliances.kind", site_id="appliances.site_id",
                               network_id="appliances.network_ids", wifi_id="appliances.wifi_ids"),
     "/api/appliances/{appliance_id}": _route("appliances", shape="ApplianceRead"),
-    "/api/appliances/overview": _route("appliances", shape="ApplianceOverview", appliance_id=()),
+    "/api/appliances/overview": _route("appliances", shape="ApplianceOverview", appliance_id=(),
+                                       around_site_id=_AROUND_A_SITE),
     "/api/appliances/{appliance_id}/ports": _route("ports", shape="AppliancePortRead"),
     "/api/appliance-links": _route("ports.links", shape="ApplianceLinkRead", host_id=("interfaces", "interfaces.host_id")),
     "/api/host-links": _route("ports.links", "interfaces", shape="HostLinkRead", host_id="interfaces.host_id"),

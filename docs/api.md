@@ -379,7 +379,13 @@ Every address of a network, with who holds it:
 in one call: `GET /api/hosts/overview`. It can be narrowed: `?host_id=` to one
 host, `?network_id=` to the ones with an interface on a network,
 `?around_host_id=` to a host with its guests, their nodes, its own nodes and
-the hosts on its networks. Together they all narrow.
+the hosts on its networks, `?around_site_id=` to what a site's drawings show:
+its hosts, the ones on its networks, with a public address that comes in there
+or cabled to its devices, and the nodes they run on. Together they all narrow.
+`GET /api/appliances/overview` takes `?appliance_id=` and `?around_site_id=`
+the same way: a site's appliances, the far ends of their cables and wireless
+uplinks, and who has an address on one of its networks or a public one that
+comes in there.
 
 A script that keeps rows in step with another system marks the ones it
 creates with `external_source` (its own name) and `external_id` (their id over

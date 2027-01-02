@@ -594,6 +594,22 @@ def test_around_a_host_tells_about_networks_and_placement(limited):
         assert (r.status_code, r.json()["code"]) == (403, "limited_token_needs"), hidden
 
 
+def test_around_a_site_tells_about_places_and_cables(limited):
+    with Session(_engine()) as s:
+        site_id = str(s.exec(select(m.Site.id).order_by(m.Site.name)).first())
+    both = ("appliances.site_id", "networks.site_id", "appliances.network_ids", "appliances.kind", "ports.links",
+            "appliances.wireless_uplink_id", "vips.appliance_ids")
+    for path, needed in (
+        ("/api/appliances/overview", both),
+        ("/api/hosts/overview", (*both, "hosts.site_id", "interfaces.network_id", "interfaces.host_id",
+                                 "hosts.parent_host_ids", "appliances.parent_host_ids", "lines.interface_id")),
+    ):
+        assert limited.get(path, ALL, around_site_id=site_id).status_code == 200
+        for hidden in needed:
+            r = limited.get(path, without(hidden), around_site_id=site_id)
+            assert (r.status_code, r.json()["code"]) == (403, "limited_token_needs"), (path, hidden)
+
+
 def test_an_ssh_config_says_that_the_options_are_left_out(limited):
     """Always, whether a host has some or not: that would tell which."""
     said = "# the hosts' SSH options are left out: this token doesn't read them"

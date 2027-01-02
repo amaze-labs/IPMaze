@@ -7,8 +7,8 @@ address (and, for a bond member, the host bond and the address its device row
 carries) — plus the appliance's bonds in member order and the Wi-Fis it
 broadcasts, so the SPA never stitches ports, links, interfaces, hosts and
 bonds together. Built from a FIXED number of bulk queries whatever the
-appliance count; asked for one appliance, the access points it goes through,
-or that go through it, over the air are one more for each hop.
+appliance count; asked for some of them, the access points they go through,
+or that go through them, over the air are one more for each hop.
 
 Every key is always present (`null` / `[]`): the frontend schema is
 nullable-not-optional, so never serialize with `exclude_none`.
@@ -53,6 +53,7 @@ from models import (
 from routers._appliance_addresses import load_appliance_addresses
 from routers._appliance_placement import load_parent_ids, load_port_bridges
 from routers._around import ById
+from routers._around_site import appliances_around_site
 from routers._cloud import CloudSubnet, cloud_subnets
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
@@ -255,45 +256,54 @@ def _network(net: Network) -> ApplianceNetwork:
     return ApplianceNetwork(id=net.id, subnet=net.subnet, vlan=net.vlan, description=net.description)
 
 
-def _load_air(session: Session, appliances: ById, a: NetworkAppliance) -> Optional[UUID]:
-    """Reads the access points `a` goes through and the ones that go through
-    it (#580), a trip for each hop. Returns the last one on its way, whose
-    cable is its own too."""
-    root, at, seen = None, a.wireless_uplink_id, set()
-    while at is not None and at not in seen:
-        seen.add(at)
-        appliances.need([at])
-        if at not in appliances:
-            break
-        root, at = at, appliances[at].wireless_uplink_id
-    behind, seen = {a.id}, set()
+def _load_air(session: Session, appliances: ById, target_ids: set[UUID]) -> set[UUID]:
+    """Reads the access points these go through and the ones that go through
+    them (#580), a trip for each hop. Returns all the ones on their way: the
+    cable of the last is theirs too."""
+    way, ahead = set(), target_ids
+    while ahead:
+        ahead = {appliances[i].wireless_uplink_id for i in ahead if i in appliances} - way - {None}
+        appliances.need(ahead)
+        way |= ahead
+    behind, seen = target_ids, set()
     while behind:
         seen |= behind
         behind = appliances.find(ids_in(session, NetworkAppliance.wireless_uplink_id, behind)) - seen
-    return root
+    return way & appliances.keys()
 
 
 @router.get("/api/appliances/overview", response_model=list[ApplianceOverview], tags=["appliances"])
 def read_appliances_overview(
     appliance_id: Optional[UUID] = Query(None),
+    around_site_id: Optional[UUID] = Query(None),
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
     """Every appliance with its management address, its other ones, ports (and what each is
     cabled to), bonds, front panel and Wi-Fis; an AP also lists its Wi-Fi
-    clients. `appliance_id` narrows it to one."""
+    clients. `appliance_id` narrows it to one, `around_site_id` to the ones a
+    site's drawings show: its own, the far ends of their cables and wireless
+    uplinks, and who has an address on one of its networks or a public one
+    that comes in there. Together they narrow."""
     # Every in-scope appliance and port, once: the targets, but also the far
-    # end of a cable, which can sit outside an `?appliance_id=` filter. With
-    # one, each is read when needed (#754).
-    whole = appliance_id is None
+    # end of a cable, which can sit outside a filter. With one, each is read
+    # when needed (#754).
+    whole = appliance_id is None and around_site_id is None
     appliances = ById(session, ctx, NetworkAppliance, whole=whole)
+    narrowed: list[set[UUID]] = []
     if appliance_id is not None:
         appliances.need([appliance_id])
         if appliance_id not in appliances:
             raise api_error("appliance_not_found")
-        targets = [appliances[appliance_id]]
-    else:
-        targets = sorted(appliances.values(), key=lambda a: (a.name, str(a.id)))
+        narrowed.append({appliance_id})
+    if around_site_id is not None:
+        narrowed.append(appliances_around_site(session, ctx, around_site_id))
+    wanted = set.intersection(*narrowed) if narrowed else None
+    if wanted is not None:
+        appliances.need(wanted)
+    targets = sorted(
+        (a for a in appliances.values() if wanted is None or a.id in wanted), key=lambda a: (a.name, str(a.id))
+    )
     if not targets:
         return []
     target_ids = {a.id for a in targets}
@@ -301,8 +311,7 @@ def read_appliances_overview(
     ports_by_id = ById(session, ctx, AppliancePort, whole=whole)
     if not whole:
         appliances.need(a.cloud_network_id for a in targets)
-        root = _load_air(session, appliances, targets[0])
-        around = target_ids | ({root} - {None})
+        around = target_ids | _load_air(session, appliances, target_ids)
         ports_by_id.find(ids_in(session, AppliancePort.appliance_id, around))
         cabled = [
             p.id for p in ports_by_id.values()
@@ -408,7 +417,7 @@ def read_appliances_overview(
         clients = scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.wifi_id, on_air))
         if not whole:
             joined = select(InterfaceWifiAp.interface_id).where(ids_in(session, InterfaceWifiAp.appliance_id, target_ids))
-            here = select(Network.id).where(or_(*(Network.site_id == a.site_id for a in targets)))
+            here = select(Network.id).where(ids_in(session, Network.site_id, {a.site_id for a in targets}))
             clients = clients.where(or_(Interface.id.in_(joined), Interface.network_id.in_(here)))
         wireless = session.exec(clients).all()
         networks.need(i.network_id for i in wireless)

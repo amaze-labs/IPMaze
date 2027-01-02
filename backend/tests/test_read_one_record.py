@@ -18,6 +18,7 @@ import models as m
 from api_errors import ApiError
 from dependencies import RequestContext, RequestSession, engine
 from routers._host_site import hosts_maybe_at, load_host_sites
+from routers._public_addresses import load_recorded
 from routers._scope import scoped_get
 from routers import topology
 from routers._topology_rows import TopologyRows
@@ -51,8 +52,9 @@ class Full(Odd):
 
     def seldom(self) -> None:
         """What chance alone hardly ever makes: access points one behind the
-        other up to a cable, a tunnel between two gateways of ours, and a mesh
-        that joins two sites a third one has tunnels to, through a router."""
+        other up to a cable, a tunnel between two gateways of ours, a mesh
+        that joins two sites a third one has tunnels to, through a router, and
+        a line of hosts at no site, cabled one to the next from a site's."""
         here, there, beyond = self.random.sample(self.sites, 3)
 
         def box(kind: str, site: UUID, **values: Any) -> UUID:
@@ -70,6 +72,18 @@ class Full(Odd):
         mesh = self.made(m.Overlay)
         router = self.made(m.OverlayMember, overlay_id=mesh, appliance_id=box("router", there), is_router=True)
         self.made(m.OverlayRoute, overlay_id=mesh, router_member_id=router, site_id=beyond, subnet="10.0.0.0/16")
+
+        nets = [self.made(m.Network, site_id=site, kind="site") for site in (here, there, beyond)]
+
+        def plugs(*on: Optional[UUID]) -> list[UUID]:
+            host = self.made(m.Host)
+            return [self.made(m.Interface, host_id=host, network_id=net, ip=None) for net in on]
+
+        # The last but one is on two sites' networks: at neither, and its cable
+        # to the last one is at the first of the two.
+        line = [plugs(nets[0]), plugs(None, None), plugs(None, None), plugs(None, nets[1], nets[2]), plugs(None)]
+        for one, other in zip(line, line[1:]):
+            self.made(m.HostLink, interface_a_id=one[1] if len(one) > 1 else one[0], interface_b_id=other[0])
 
     def public(self) -> str:
         return f"198.51.100.{self.random.randrange(32)}"
@@ -234,14 +248,14 @@ def test_hosts(connection, seed):  # noqa: F811
     odd = Full(connection, seed)
     for sites in (None, *odd.some_sites()):
         with odd.session(sites) as s:
-            rows_of_the_list(odd, s, lambda i, *rest: read_hosts_overview(i, None, None, *rest), "host_not_found", m.Host)
-            every = read_hosts_overview(None, None, None, s, odd.ctx())
+            rows_of_the_list(odd, s, lambda i, *rest: read_hosts_overview(i, None, None, None, *rest), "host_not_found", m.Host)
+            every = read_hosts_overview(None, None, None, None, s, odd.ctx())
             for net in odd.asked(m.Network):
                 on_it = set(s.exec(select(m.Interface.host_id).join(m.Network, m.Network.id == m.Interface.network_id).where(m.Network.id == net)).all())
                 there = [row for row in every if row.id in on_it]
-                assert read_hosts_overview(None, net, None, s, odd.ctx()) == there, net
+                assert read_hosts_overview(None, net, None, None, s, odd.ctx()) == there, net
                 for row in every[:3]:
-                    assert read_hosts_overview(row.id, net, None, s, odd.ctx()) == [r for r in there if r.id == row.id]
+                    assert read_hosts_overview(row.id, net, None, None, s, odd.ctx()) == [r for r in there if r.id == row.id]
 
 
 def around(every: list, host: Any) -> list:
@@ -262,26 +276,112 @@ def test_around_a_host(connection, seed):  # noqa: F811
     odd = Full(connection, seed)
     for sites in (None, *odd.some_sites()):
         with odd.session(sites) as s:
-            every = read_hosts_overview(None, None, None, s, odd.ctx())
+            every = read_hosts_overview(None, None, None, None, s, odd.ctx())
             rows = {row.id: row for row in every}
             for i in odd.asked(m.Host):
                 want = around(every, rows[i]) if i in rows else "host_not_found"
-                assert answer(read_hosts_overview, None, None, i, s, odd.ctx()) == want, i
+                assert answer(read_hosts_overview, None, None, i, None, s, odd.ctx()) == want, i
             for row in every[:3]:
                 near = around(every, row)
                 for other in every[:3]:
-                    assert read_hosts_overview(other.id, None, row.id, s, odd.ctx()) == [r for r in near if r.id == other.id]
+                    assert read_hosts_overview(other.id, None, row.id, None, s, odd.ctx()) == [r for r in near if r.id == other.id]
                 for net in odd.ids[m.Network, odd.tenant][:3]:
-                    on_it = read_hosts_overview(None, net, None, s, odd.ctx())
-                    assert read_hosts_overview(None, net, row.id, s, odd.ctx()) == [r for r in near if r in on_it]
+                    on_it = read_hosts_overview(None, net, None, None, s, odd.ctx())
+                    assert read_hosts_overview(None, net, row.id, None, s, odd.ctx()) == [r for r in near if r in on_it]
+
+
+def around_a_site(odd: Full, s: Session, site_id: UUID, hosts: list, appliances: list) -> tuple[list, list]:
+    """The hosts and the appliances a site's drawings show, picked out of the
+    whole lists. The cables are read from their tables: an interface or a port
+    may have two here, which the API refuses, and a row shows one."""
+    rows = {h.id: h for h in hosts}
+    site_of = {n.id: n.site_id for n in s.exec(select(m.Network)).all() if n.tenant_id == odd.tenant}
+    here = [a for a in appliances if a.site_id == site_id]
+    here_ids = {a.id for a in here}
+
+    def nets(a) -> set:
+        return {x.network.id for x in a.addresses} | ({a.management_network.id} if a.management_network else set())
+
+    def at_site(ids) -> set:
+        return {i for i in ids if site_of[i] == site_id}
+
+    onward = {n for a in here if a.kind == "router" and a.virtual for n in nets(a) if site_of[n] != site_id}
+    wires = s.exec(select(m.ApplianceLink)).all()
+    box_of, ports = {p.id: a.id for a in appliances for p in a.ports}, {p.id for a in here for p in a.ports}
+    drawn = set(here_ids)
+    for x in wires:
+        if ports & {x.port_id, x.peer_port_id}:
+            drawn |= {box_of.get(x.port_id), box_of.get(x.peer_port_id)}
+    for a in here:
+        drawn |= {x.id for x in a.pair} | {x.id for x in a.wireless_path[:1]} | {x.id for x in a.wireless_aps}
+    for a in appliances:
+        routes = a.kind in ("router", "vnet") and a.site_id in {site_of[n] for n in onward}
+        if at_site(nets(a)) or nets(a) & onward or routes:
+            drawn.add(a.id)
+    public = [x.row for x in load_recorded(s, odd.ctx()) if x.site_id == site_id]
+    with_address = {x.appliance_id for x in public} | {x.port_id for x in public}
+    drawn |= {a.id for a in appliances if with_address & {a.id, *(p.id for p in a.ports)}}
+    drawn &= {a.id for a in appliances}
+
+    host_of, ends = {i.id: h for h in hosts for i in h.interfaces}, {i.id: i for h in hosts for i in h.interfaces}
+    links = [(x.interface_a_id, x.interface_b_id) for x in s.exec(select(m.HostLink)).all()]
+    cables = [(x, y) for a, b in links for x, y in ((a, b), (b, a)) if x in ends and y in ends]
+    cabled = {x.peer_interface_id for x in wires if x.port_id in ports}
+    shown = {h.id for h in hosts if h.site_id == site_id}
+    for h in hosts:
+        for i in h.interfaces:
+            net = i.network.id if i.network else None
+            if (net and site_of[net] == site_id) or (i.uplink and net in onward) or i.id in cabled:
+                shown.add(h.id)
+
+    def far_ends(ids, only=lambda i: True) -> set:
+        return {host_of[y].id for x, y in cables if host_of[x].id in ids and only(ends[x]) and only(ends[y])}
+
+    at_no_site = lambda i: i.network is None or site_of[i.network.id] is None  # noqa: E731
+    more = far_ends(shown) - shown
+    while more:
+        shown |= more
+        more = far_ends({h for h in more if rows[h].site_id is None}, at_no_site) - shown
+
+    shown |= {host_of[x.interface_id].id for x in public if x.interface_id in host_of}
+
+    def nodes(ids) -> set:
+        return {n for i in ids for n in rows[i].parent_host_ids}
+
+    shown |= {n for a in appliances if a.id in drawn for n in a.parent_host_ids}
+    shown |= nodes(shown)
+    shown |= {g for h in shown for g in rows[h].guest_ids if any(i.uplink for i in rows[g].interfaces)}
+    shown |= nodes(shown)
+    return [h for h in hosts if h.id in shown], [a for a in appliances if a.id in drawn]
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_around_a_site(connection, seed):  # noqa: F811
+    odd = Full(connection, seed)
+    for sites in (None, *odd.some_sites()):
+        with odd.session(sites) as s:
+            hosts = read_hosts_overview(None, None, None, None, s, odd.ctx())
+            appliances = read_appliances_overview(None, None, s, odd.ctx())
+            seen = {row.id for row in s.exec(select(m.Site)).all() if row.tenant_id == odd.tenant}
+            for i in odd.asked(m.Site):
+                near, boxes = around_a_site(odd, s, i, hosts, appliances) if i in seen else ("site_not_found",) * 2
+                assert answer(read_hosts_overview, None, None, None, i, s, odd.ctx()) == near, i
+                assert answer(read_appliances_overview, None, i, s, odd.ctx()) == boxes, i
+                if i not in seen:
+                    continue
+                for row in hosts[:3]:
+                    assert read_hosts_overview(row.id, None, None, i, s, odd.ctx()) == [r for r in near if r.id == row.id]
+                for row in appliances[:3]:
+                    assert read_appliances_overview(row.id, i, s, odd.ctx()) == [r for r in boxes if r.id == row.id]
 
 
 def test_one_host_reads_what_is_around_it(connection, reads):  # noqa: F811
     odd = Full(connection, 1)
     does_not_grow(odd, reads, [
-        *((read_hosts_overview, i, None, None) for i in odd.asked(m.Host)),
-        *((read_hosts_overview, None, i, None) for i in odd.asked(m.Network)),
-        *((read_hosts_overview, None, None, i) for i in odd.asked(m.Host)),
+        *((read_hosts_overview, i, None, None, None) for i in odd.asked(m.Host)),
+        *((read_hosts_overview, None, i, None, None) for i in odd.asked(m.Network)),
+        *((read_hosts_overview, None, None, i, None) for i in odd.asked(m.Host)),
+        *((read_hosts_overview, None, None, None, i) for i in odd.asked(m.Site)),
     ])
 
 
@@ -290,12 +390,15 @@ def test_appliances(connection, seed):  # noqa: F811
     odd = Full(connection, seed)
     for sites in (None, *odd.some_sites()):
         with odd.session(sites) as s:
-            rows_of_the_list(odd, s, read_appliances_overview, "appliance_not_found", m.NetworkAppliance)
+            rows_of_the_list(odd, s, lambda i, *rest: read_appliances_overview(i, None, *rest), "appliance_not_found", m.NetworkAppliance)
 
 
 def test_one_appliance_reads_what_is_around_it(connection, reads):  # noqa: F811
     odd = Full(connection, 1)
-    does_not_grow(odd, reads, [(read_appliances_overview, i) for i in odd.asked(m.NetworkAppliance)])
+    does_not_grow(odd, reads, [
+        *((read_appliances_overview, i, None) for i in odd.asked(m.NetworkAppliance)),
+        *((read_appliances_overview, None, i) for i in odd.asked(m.Site)),
+    ])
 
 
 @pytest.mark.parametrize("seed", range(20))
@@ -384,10 +487,12 @@ def test_a_graph_that_is_refused_reads_one_record(connection, reads, model):  # 
 
 
 _ONE = {
-    "host": (m.Host, read_hosts_overview, lambda i: (i, None, None)),
-    "hosts of a network": (m.Network, read_hosts_overview, lambda i: (None, i, None)),
-    "around a host": (m.Host, read_hosts_overview, lambda i: (None, None, i)),
-    "appliance": (m.NetworkAppliance, read_appliances_overview, lambda i: (i,)),
+    "host": (m.Host, read_hosts_overview, lambda i: (i, None, None, None)),
+    "hosts of a network": (m.Network, read_hosts_overview, lambda i: (None, i, None, None)),
+    "around a host": (m.Host, read_hosts_overview, lambda i: (None, None, i, None)),
+    "hosts around a site": (m.Site, read_hosts_overview, lambda i: (None, None, None, i)),
+    "appliance": (m.NetworkAppliance, read_appliances_overview, lambda i: (i, None)),
+    "appliances around a site": (m.Site, read_appliances_overview, lambda i: (None, i)),
     "site": (m.Site, read_sites_overview, lambda i: (i,)),
     "graph of a site": (m.Site, get_topology, lambda i: (i, None)),
     "graph of a network": (m.Network, get_topology, lambda i: (None, i)),

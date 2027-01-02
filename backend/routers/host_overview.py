@@ -50,6 +50,7 @@ from models import (
     broadcasting,
 )
 from routers._around import ById
+from routers._around_site import hosts_around_site
 from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
@@ -235,6 +236,7 @@ def read_hosts_overview(
     host_id: Optional[UUID] = None,
     network_id: Optional[UUID] = None,
     around_host_id: Optional[UUID] = None,
+    around_site_id: Optional[UUID] = None,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
@@ -245,12 +247,15 @@ def read_hosts_overview(
     that answers "what is on my network". `host_id` narrows it to one host,
     `network_id` to the ones with an interface on that network, `around_host_id`
     to a host and the ones its page shows: its guests and their nodes, its own
-    nodes, and who is on one of its networks. Together they all narrow."""
+    nodes, and who is on one of its networks, `around_site_id` to the ones a
+    site's drawings show: its hosts, who is on one of its networks or has a
+    public address that comes in there, who is cabled to its devices, and the
+    nodes they run on. Together they all narrow."""
     # Every in-scope host, once: the target rows, but also the names of the
     # far ends (cabled peer, bridge node, guests) — those can sit outside the
     # filters while still being in scope. With one, each is read when needed
     # (#754).
-    whole = host_id is None and network_id is None and around_host_id is None
+    whole = host_id is None and network_id is None and around_host_id is None and around_site_id is None
     all_hosts = ById(session, ctx, Host, whole=whole)
     for asked in (host_id, around_host_id):
         if asked is not None:
@@ -265,6 +270,8 @@ def read_hosts_overview(
         narrowed.append(set(session.exec(select(Interface.host_id).where(Interface.network_id.in_(seen))).all()))
     if around_host_id is not None:
         narrowed.append(_around(session, ctx, around_host_id))
+    if around_site_id is not None:
+        narrowed.append(hosts_around_site(session, ctx, around_site_id))
     wanted = set.intersection(*narrowed) if narrowed else None
     if wanted is not None:
         all_hosts.need(wanted)

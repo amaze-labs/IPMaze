@@ -26,15 +26,14 @@ from models import (
     NetworkAppliance,
     PublicAddress,
     Site,
-    Uplink,
     Vip,
     split_public_address,
 )
-from routers._host_site import hosts_maybe_at, load_host_sites
+from routers._host_site import load_host_sites
 from routers._iface_label import interface_label
 from routers._ip_validation import load_addresses_in_use, network_allocation
 from routers._port_name import load_unnumbered_indexes
-from routers._public_addresses import Recorded, Subnets, address_sort_key, load_recorded
+from routers._public_addresses import Recorded, Subnets, address_sort_key, come_in_at, load_recorded
 from routers._scope import scope_list
 
 _NO_PORT = dict.fromkeys(
@@ -312,15 +311,8 @@ class PublicAddressLists:
         alone = {r.row.uplink_id for r in found if r.site_id is None}
         if not sites and not alone:
             return [], sites
-        lines = select(Uplink.id).join(AppliancePort, AppliancePort.id == Uplink.port_id).join(
-            NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id
-        ).where(ids_in(session, NetworkAppliance.site_id, sites))
-        own_lines = select(Uplink.id).join(Interface, Interface.id == Uplink.interface_id).where(
-            ids_in(session, Interface.host_id, hosts_maybe_at(session, sites))
-        )
         return load_recorded(session, ctx, or_(
-            ids_in(session, PublicAddress.site_id, sites), PublicAddress.uplink_id.in_(lines),
-            PublicAddress.uplink_id.in_(own_lines), ids_in(session, PublicAddress.uplink_id, alone),
+            come_in_at(session, sites), ids_in(session, PublicAddress.uplink_id, alone),
         )), sites
 
     def _holders(self, session: Session, recorded: list[Recorded]) -> dict[UUID, PublicAddressHolder]:
