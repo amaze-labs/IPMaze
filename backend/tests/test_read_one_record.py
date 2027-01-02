@@ -401,6 +401,29 @@ def test_one_appliance_reads_what_is_around_it(connection, reads):  # noqa: F811
     ])
 
 
+def test_a_site_reads_its_own_wifi_clients(connection, reads):  # noqa: F811
+    """Not the ones of a site that only has the far end of a cable (#754)."""
+    odd = Full(connection, 1)
+    here, there = odd.sites[:2]
+    wifi, net = odd.made(m.Wifi), odd.made(m.Network, site_id=there, kind="site")
+    ap, switch = (
+        odd.made(m.NetworkAppliance, kind=kind, integrated_ap=False, site_id=site)
+        for kind, site in (("ap", here), ("switch", there))
+    )
+    odd.save(m.ApplianceWifi(appliance_id=ap, wifi_id=wifi))
+    ports = [odd.made(m.AppliancePort, appliance_id=box, number=90) for box in (ap, switch)]
+    odd.made(m.ApplianceLink, port_id=ports[0], peer_port_id=ports[1])
+
+    def cost():
+        with odd.session(None) as s:
+            return reads(read_appliances_overview, None, here, s, odd.ctx())
+
+    before = cost()
+    for _ in range(30):
+        odd.made(m.Interface, host_id=odd.made(m.Host), network_id=net, wifi_id=wifi, ip=None)
+    assert cost() == before
+
+
 @pytest.mark.parametrize("seed", range(20))
 def test_sites(connection, seed):  # noqa: F811
     odd = Full(connection, seed)

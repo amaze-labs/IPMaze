@@ -417,7 +417,8 @@ def read_appliances_overview(
         clients = scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.wifi_id, on_air))
         if not whole:
             joined = select(InterfaceWifiAp.interface_id).where(ids_in(session, InterfaceWifiAp.appliance_id, target_ids))
-            here = select(Network.id).where(ids_in(session, Network.site_id, {a.site_id for a in targets}))
+            sites = {a.site_id for a in targets if wifis_by_appliance[a.id]}
+            here = select(Network.id).where(ids_in(session, Network.site_id, sites))
             clients = clients.where(or_(Interface.id.in_(joined), Interface.network_id.in_(here)))
         wireless = session.exec(clients).all()
         networks.need(i.network_id for i in wireless)
