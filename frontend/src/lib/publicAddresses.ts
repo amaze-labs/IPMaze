@@ -6,6 +6,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import type { NetworkAddress } from "@/api/schemas";
+import { hides } from "@/lib/hidden";
 
 interface Parsed {
   v6: boolean;
@@ -116,3 +117,7 @@ export function invalidatePublicAddresses(queryClient: QueryClient): void {
  *  (#610), not a reservation: there is nothing to release. */
 export const isUnassignedPublic = (row: NetworkAddress) =>
   row.kind === "reservation" && !!row.public_address_id && !row.reservation_id;
+
+/** An address of the network that something at a site this access doesn't see
+ *  has as its public one (#784): taken, and nothing says by what. */
+export const ownerHidden = (row: NetworkAddress) => hides(row, "interface_id", "vip_id", "appliance_id");

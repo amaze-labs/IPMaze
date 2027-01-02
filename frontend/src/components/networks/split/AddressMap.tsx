@@ -20,7 +20,8 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { RESERVED_SPLIT } from "@/lib/interfaces";
 import { blockCount, blockRange } from "@/lib/ipSearch";
-import { isUnassignedPublic } from "@/lib/publicAddresses";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
+import { isUnassignedPublic, ownerHidden } from "@/lib/publicAddresses";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
 import {
@@ -183,6 +184,7 @@ const CellGrid = memo(function CellGrid({
 
 function ownerText(row: NetworkAddress | undefined, inPool: boolean): string {
   if (!row) return inPool ? i18n.t("networks:map.dhcpPool") : i18n.t("networks:map.free");
+  if (ownerHidden(row)) return i18n.t("common:cantSee");
   const kind = isUnassignedPublic(row) ? i18n.t("networks:kinds.publicAddress") : kindLabel(row.kind);
   return row.hostname ?? row.label ?? kind.toLocaleLowerCase(i18n.language);
 }
@@ -615,14 +617,14 @@ function Readout({
 
       {row && row.kind !== "reserved" && row.kind !== "reservation" && (
         <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-          <Fact label={row.vip_id ? t("kinds.vip") : row.appliance_id ? t("kinds.appliance") : t("kinds.host")}>
-            <span className="inline-flex items-center gap-1.5 min-w-0 text-foreground font-medium">
+          <Fact label={row.kind === "vip" ? t("kinds.vip") : row.appliance_id || row.kind === "appliance" ? t("kinds.appliance") : t("kinds.host")}>
+            {ownerHidden(row) ? <HiddenEnd /> : <span className="inline-flex items-center gap-1.5 min-w-0 text-foreground font-medium">
               {Icon && <Icon size={13} className="shrink-0" />}
               <span className="truncate">
                 {row.hostname ?? (row.kind === "gateway" ? t("map.readout.gatewayOf", { subnet: network.subnet }) : "—")}
               </span>
               {row.host_kind && <span className="text-default-400 font-normal">· {hostKindText(row.host_kind)}</span>}
-            </span>
+            </span>}
           </Fact>
           {row.interface && (
             <Fact label={t("common:fields.interface")}>

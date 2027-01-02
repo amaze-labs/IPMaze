@@ -71,6 +71,7 @@
     "usedByHost": "已被 {{host}} · {{iface}} 使用",
     "usedByVip": "已被 VIP {{name}} 使用",
     "usedByAppliance": "已被 {{name}} 使用",
+    "usedByHidden": "已被你看不到的内容使用",
     "reservation": "已预留：{{note}}，保存将占用它",
     "gatewayInterface": "网关地址，只有网络设备或 VIP 可以占用",
     "gateway": "网关地址",

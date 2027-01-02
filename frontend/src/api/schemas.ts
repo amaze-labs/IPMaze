@@ -787,6 +787,7 @@ export const NetworkAddressSchema = z.object({
   mac: z.string().nullable(),
   model: z.string().nullable(),
   cluster: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+  _withheld: z.array(z.string()).optional(),
 });
 export type NetworkAddress = z.infer<typeof NetworkAddressSchema>;
 

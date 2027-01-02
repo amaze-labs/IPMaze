@@ -1,5 +1,5 @@
 import type { ApplianceOverview, HostOverview, Network, NetworkAddress, Wifi } from "@/api/schemas";
-import { extraPublicAddresses, isUnassignedPublic, publicAddressesText } from "@/lib/publicAddresses";
+import { extraPublicAddresses, isUnassignedPublic, ownerHidden, publicAddressesText } from "@/lib/publicAddresses";
 import i18n, { locale } from "@/i18n";
 import { isCloudKind } from "@/lib/cloud";
 import { applianceIp } from "@/lib/appliances";
@@ -208,7 +208,7 @@ function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions):
             ? i18n.t("infrastructure:sheet.rows.publicAddress")
             : a.kind === "reservation"
               ? i18n.t("infrastructure:sheet.rows.reserved")
-              : (a.hostname ?? ""),
+              : (a.hostname ?? (ownerHidden(a) ? i18n.t("common:cantSee") : "")),
       iface: host && host.interfaces.filter((i) => i.ip).length > 1 ? a.interface : null,
       tag,
       gateway: a.gateway,

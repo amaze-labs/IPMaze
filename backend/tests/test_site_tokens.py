@@ -204,3 +204,54 @@ def test_the_preview_never_widens_what_the_caller_sees(team, make_client):
     assert _preview(carol, t, "networks").json()["record"]["subnet"] == MILAN
     # Sites are a workspace's.
     assert alice.post("/api/token-limits/preview", json={"area": "networks", "sites": _limit(rome)}).status_code == 403
+
+
+@pytest.mark.parametrize("holder", ["interface", "vip", "port", "cloud", "mesh"])
+def test_a_public_address_held_from_a_site_out_of_sight_is_taken(team, make_client, holder):
+    """The address is theirs to see by where it comes in, who has it by where
+    that is (#784)."""
+    t, alice, milan, rome = team
+
+    def post(path: str, **body) -> dict:
+        r = alice.post(f"/api/{path}", headers=_in(t), json=body)
+        assert r.status_code in (200, 201), r.text
+        return r.json()
+
+    here = post("networks", subnet="198.51.100.24/29", site_id=milan)["id"]
+    there = post("networks", subnet="10.5.0.0/24", site_id=rome)["id"]
+    sites = _limit(milan)
+    if holder == "vip":
+        kind, has = "vip", {"vip_id": post("vips", hostname="far", ip="10.5.0.9", network_id=there)["id"]}
+    elif holder == "port":
+        router = post("appliances", name="far", kind="router", site_id=rome)["id"]
+        kind, has = "appliance", {"port_id": post(f"appliances/{router}/ports", number=1, role="wan")["id"]}
+    elif holder == "cloud":
+        cloud = post("sites", name="Cloud", cloud=True)["id"]
+        kind, has = "appliance", {"appliance_id": post("appliances", name="far", kind="natgw", site_id=cloud)["id"]}
+    else:
+        host = post("hosts", hostname="far", kind="physical", role="server")["id"]
+        net = {"network_id": there, "ip": "10.5.0.9"}
+        if holder == "mesh":
+            mesh = post("overlays", name="mesh", provider="any", topology="mesh", subnet="10.99.0.0/24")
+            net = {"network_id": mesh["network_id"], "ip": "10.99.0.9"}
+            sites = _limit(milan, rome)  # a mesh is at no site, every one chosen or not
+        kind, has = "host", {"interface_id": post("interfaces", host_id=host, name="far0", **net)["id"]}
+    public = post("public-addresses", address="198.51.100.28", site_id=milan, **has)["id"]
+
+    def row(answer) -> dict:
+        assert answer.status_code == 200, answer.text
+        [found] = [r for r in answer.json() if r["ip"] == "198.51.100.28"]
+        return found
+
+    path = f"/api/networks/{here}/addresses"
+    assert (everywhere := row(alice.get(path, headers=_in(t))))["hostname"] == "far"
+    made = _make(alice, t, sites=sites)
+    told = row(_call(make_client, made, path))
+    assert (told["kind"], told["public_address_id"]) == (kind, public) == (everywhere["kind"], public)
+    assert told.pop("_withheld") == [{"host": "interface_id"}.get(kind, f"{kind}_id")]
+    assert {k for k, v in told.items() if v} == {"ip", "kind", "public_address_id"}
+
+    if holder == "mesh":  # the machine in sight, the mesh its interface is on still not
+        post("interfaces", host_id=host, name="near0", network_id=here, ip="198.51.100.27")
+        seen = row(_call(make_client, made, path))
+        assert (seen["hostname"], seen["interface"], seen["host_id"]) == ("far", "far0", host)

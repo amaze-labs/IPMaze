@@ -14,7 +14,7 @@ import type { Network, NetworkAddress } from "@/api/schemas";
 import i18n from "@/i18n";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 import { inDhcpPool } from "@/lib/networks";
-import { isUnassignedPublic } from "@/lib/publicAddresses";
+import { isUnassignedPublic, ownerHidden } from "@/lib/publicAddresses";
 import { ipToInt, parseSubnet } from "@/lib/subnet";
 import { cn } from "@/lib/utils";
 
@@ -66,6 +66,7 @@ function ipHint(
     return { tone: "error", text };
   }
   if (row && !mine) {
+    if (ownerHidden(row)) return { tone: "error", text: i18n.t("networks:ipHint.usedByHidden") };
     if (row.kind === "host") return { tone: "error", text: i18n.t("networks:ipHint.usedByHost", { host: row.hostname, iface: row.interface }) };
     if (row.kind === "vip") return { tone: "error", text: i18n.t("networks:ipHint.usedByVip", { name: row.hostname }) };
     if (row.kind === "appliance") return { tone: "error", text: i18n.t("networks:ipHint.usedByAppliance", { name: row.hostname }) };
