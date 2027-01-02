@@ -381,11 +381,13 @@ host, `?network_id=` to the ones with an interface on a network,
 `?around_host_id=` to a host with its guests, their nodes, its own nodes and
 the hosts on its networks, `?around_site_id=` to what a site's drawings show:
 its hosts, the ones on its networks, with a public address that comes in there
-or cabled to its devices, and the nodes they run on. Together they all narrow.
+or cabled to its devices, the nodes they run on, and the guests of these nodes
+that have an Internet line of their own. Together they all narrow.
 `GET /api/appliances/overview` takes `?appliance_id=` and `?around_site_id=`
 the same way: a site's appliances, the far ends of their cables and wireless
-uplinks, and who has an address on one of its networks or a public one that
-comes in there.
+uplinks, the other routers of their pairs, who has an address on one of its
+networks or a public one that comes in there, and the routers of the networks
+its virtual routers are on elsewhere.
 
 A script that keeps rows in step with another system marks the ones it
 creates with `external_source` (its own name) and `external_id` (their id over

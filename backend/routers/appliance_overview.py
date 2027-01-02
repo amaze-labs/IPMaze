@@ -283,8 +283,9 @@ def read_appliances_overview(
     cabled to), bonds, front panel and Wi-Fis; an AP also lists its Wi-Fi
     clients. `appliance_id` narrows it to one, `around_site_id` to the ones a
     site's drawings show: its own, the far ends of their cables and wireless
-    uplinks, and who has an address on one of its networks or a public one
-    that comes in there. Together they narrow."""
+    uplinks, the other routers of their pairs, who has an address on one of its
+    networks or a public one that comes in there, and who routes the networks
+    its virtual routers are on elsewhere. Together they narrow."""
     # Every in-scope appliance and port, once: the targets, but also the far
     # end of a cable, which can sit outside a filter. With one, each is read
     # when needed (#754).

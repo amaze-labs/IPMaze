@@ -134,7 +134,11 @@ class _Site:
 
         # A cable between two hosts that are at no site, on networks that are
         # at none, is drawn where a cable leads to it from: followed on, a few
-        # queries for each hop.
+        # queries for each hop. Wide on purpose: a host of this site that is
+        # cabled at another one too brings what hangs there, which is drawn
+        # only there. Where a cable is depends on both its ends and, with no
+        # network, on both hosts' sites; a row too many costs, one missing
+        # loses a cable.
         placed = select(Network.id).where(Network.site_id.is_not(None))
         nowhere = or_(Interface.network_id.is_(None), Interface.network_id.not_in(placed))
         reached = self._cabled_to(found) - found

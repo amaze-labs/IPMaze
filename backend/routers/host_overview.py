@@ -249,8 +249,9 @@ def read_hosts_overview(
     to a host and the ones its page shows: its guests and their nodes, its own
     nodes, and who is on one of its networks, `around_site_id` to the ones a
     site's drawings show: its hosts, who is on one of its networks or has a
-    public address that comes in there, who is cabled to its devices, and the
-    nodes they run on. Together they all narrow."""
+    public address that comes in there, who is cabled to its devices, the nodes
+    they run on, and the guests of these with an Internet line of their own.
+    Together they all narrow."""
     # Every in-scope host, once: the target rows, but also the names of the
     # far ends (cabled peer, bridge node, guests) — those can sit outside the
     # filters while still being in scope. With one, each is read when needed
