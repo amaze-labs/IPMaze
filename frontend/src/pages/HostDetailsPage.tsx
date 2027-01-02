@@ -6,7 +6,7 @@ import { Spinner } from "@heroui/react";
 import { RefreshCw, Server, Trash2, Unplug } from "lucide-react";
 
 import { ApiError } from "@/api/client";
-import type { Cluster, Host, HostOverview, HostOverviewInterface, Label } from "@/api/schemas";
+import type { Cluster, Host, HostOverviewInterface, Label } from "@/api/schemas";
 import { deleteHost, getHost, getHostOverview, listHostsOverview, listHostsOverviewAround } from "@/api/endpoints/hosts";
 import { listHostApplianceLinks, unlinkPort } from "@/api/endpoints/appliances";
 import { detachBridge, unlinkInterface } from "@/api/endpoints/hostLinks";
@@ -117,18 +117,26 @@ export function HostDetailsPage() {
   });
   // Guests, eligible nodes and neighbours are other hosts: the API picks them
   // (#754). The whole list, when the hosts page left it here, holds them all
-  // and stands in until the answer. Offline only the whole list was saved.
+  // and stands in while there is no answer, a failed one included. Offline
+  // only the whole list was saved.
   const { offline } = useOfflineStatus();
   const aroundQuery = useQuery({
     // An object, so that it is never taken for one host's key.
     queryKey: ["hosts", "overview", { around: hostId }],
     queryFn: () => listHostsOverviewAround(hostId as string),
     enabled: !!hostId && !offline,
-    placeholderData: () => queryClient.getQueryData<HostOverview[]>(["hosts", "overview"]),
     retry: (count, err) => !isNotFound(err) && count < 1,
   });
-  const wholeQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview, enabled: offline });
-  const peers = offline ? (wholeQuery.data ?? aroundQuery.data) : aroundQuery.data;
+  // Disabled, it still gives what is cached. Back online it is enabled until
+  // another read says so: neither a reconnection nor a focus may refetch it.
+  const wholeQuery = useQuery({
+    queryKey: ["hosts", "overview"],
+    queryFn: listHostsOverview,
+    enabled: offline,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });
+  const peers = offline ? (wholeQuery.data ?? aroundQuery.data) : (aroundQuery.data ?? wholeQuery.data);
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);

@@ -81,7 +81,15 @@ export function useRecords(links: PageLink[]): PageRecords {
   const asked = named.isPlaceholderData ? undefined : names;
   const sites = useQuery({ queryKey: ["sites"], queryFn: listSites }).data;
   const networks = useQuery({ queryKey: ["networks"], queryFn: listNetworks }).data;
-  const hosts = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview, enabled: offline }).data;
+  // Used offline only, and back online it is enabled until another read says so:
+  // a refetch then would read every host on a page that asks for a few (#754).
+  const hosts = useQuery({
+    queryKey: ["hosts", "overview"],
+    queryFn: listHostsOverview,
+    enabled: offline,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  }).data;
   const appliances = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: offline }).data;
   const vips = useQuery({ queryKey: ["vips"], queryFn: listVips }).data;
   const clusters = useQuery({ queryKey: ["clusters"], queryFn: listClusters }).data;
