@@ -1,6 +1,6 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Dropdown, Spinner } from "@heroui/react";
 import { Cloud, Download, MapPin, Moon, Printer, RefreshCw, Share2, Sun, SunMoon } from "lucide-react";
@@ -14,8 +14,9 @@ import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
 import { listWifis } from "@/api/endpoints/wifis";
+import { ApiError } from "@/api/client";
 import { useOfflineStatus } from "@/api/offlineCache";
-import type { HostOverview } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -46,6 +47,7 @@ import { usePageTitle } from "@/lib/pageTitle";
 const loadCanvas = (before?: Promise<unknown>) =>
   lazy(() => Promise.resolve(before).then(() => import("@/components/infrastructure/InfraCanvas")));
 
+const HOSTS_OVERVIEW_KEY = ["hosts", "overview"] as const;
 const VIEWS = ["cabling", "logical", "path", "sheet"] as const;
 type View = (typeof VIEWS)[number];
 const ALL = "__all__";
@@ -136,32 +138,48 @@ export function InfrastructurePage() {
   // lists; so does a page offline, which has nothing else saved.
   const { offline } = useOfflineStatus();
   const oneSite = !!siteId && view !== "path" && (sitesQ.data?.some((s) => s.id === siteId) ?? true);
-  // Back online they are enabled until another read says so: for one site
-  // neither a reconnection nor a focus may refetch them.
-  const whole = { enabled: !oneSite || offline, ...(oneSite && { refetchOnReconnect: false, refetchOnWindowFocus: false }) };
-  const around = { enabled: oneSite && !offline };
   // Host renames elsewhere don't invalidate ["appliances"] (see the appliance
   // pages): whichever list is shown, it was read since the page opened.
   const [opened] = useState(Date.now);
   const sinceOpened = { staleTime: (q: { state: { dataUpdatedAt: number } }) => (q.state.dataUpdatedAt < opened ? 0 : 30_000) };
-  const allHostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview, ...whole });
+  const client = useQueryClient();
+  const around = { enabled: oneSite && !offline };
   const siteHostsQ = useQuery({
-    queryKey: ["hosts", "overview", { aroundSite: siteId }],
+    queryKey: [...HOSTS_OVERVIEW_KEY, { aroundSite: siteId }],
     queryFn: () => listHostsOverviewAroundSite(siteId as string),
-    placeholderData: allHostsQ.data,
+    placeholderData: () => client.getQueryData<HostOverview[]>(HOSTS_OVERVIEW_KEY),
     ...around,
   });
-  const allAppliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, ...sinceOpened, ...whole });
   const siteAppliancesQ = useQuery({
     queryKey: [...APPLIANCES_OVERVIEW_KEY, { aroundSite: siteId }],
     queryFn: () => listAppliancesOverviewAroundSite(siteId as string),
-    placeholderData: allAppliancesQ.data,
+    placeholderData: () => client.getQueryData<ApplianceOverview[]>(APPLIANCES_OVERVIEW_KEY),
     ...sinceOpened,
     ...around,
   });
-  // Gone offline, what was read for the site stays until the copy answers.
-  const hostsQ = oneSite && !(offline && (allHostsQ.data || !siteHostsQ.data)) ? siteHostsQ : allHostsQ;
-  const appliancesQ = oneSite && !(offline && (allAppliancesQ.data || !siteAppliancesQ.data)) ? siteAppliancesQ : allAppliancesQ;
+  // One that failed has no copy to fall back on, so it never says the page is
+  // offline: the whole lists are read instead, and they do. Not for a 404,
+  // the site is gone.
+  const failed = oneSite && [siteHostsQ, siteAppliancesQ].some((q) => q.error && !(q.error instanceof ApiError && q.error.status === 404));
+  // Back online they are enabled until another read says so: for one site
+  // neither a reconnection nor a focus may refetch them.
+  const whole = { enabled: !oneSite || offline || failed, ...(oneSite && { refetchOnReconnect: false, refetchOnWindowFocus: false }) };
+  const allHostsQ = useQuery({ queryKey: HOSTS_OVERVIEW_KEY, queryFn: listHostsOverview, ...whole });
+  const allAppliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, ...sinceOpened, ...whole });
+  // So what the copy answered is stale once back online, for the next view
+  // that shows every site.
+  useEffect(() => {
+    if (!offline) return;
+    return () => {
+      for (const queryKey of [HOSTS_OVERVIEW_KEY, APPLIANCES_OVERVIEW_KEY]) void client.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
+    };
+  }, [offline, client]);
+  // Both lists from the same side. What was read for the site stays until the
+  // whole ones are here.
+  const wholeQs = [allHostsQ, allAppliancesQ] as const, siteQs = [siteHostsQ, siteAppliancesQ] as const;
+  const standIn = (offline || failed) && (wholeQs.every((q) => q.data) || !siteQs.every((q) => q.data));
+  const shownQs = oneSite && !standIn ? siteQs : wholeQs;
+  const [hostsQ, appliancesQ] = shownQs;
   const vpnsQ = useQuery({ queryKey: ["site-vpns"], queryFn: () => listSiteVpns() });
   // Meshes (#359) come with the site overview: the Sites pages' cache.
   const overviewQ = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
@@ -171,8 +189,10 @@ export function InfrastructurePage() {
   const inLineQ = useQuery({ queryKey: IN_LINE_OVERVIEW_KEY, queryFn: listInLineOverview, refetchOnMount: "always" });
   // Same cache entry as the sidebar's tag: immutable for the session.
   const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version ?? null;
-  const queries = [sitesQ, networksQ, hostsQ, appliancesQ, vpnsQ, overviewQ, wifisQ, vipsQ, inLineQ];
-  const loading = queries.some((q) => q.isLoading);
+  const others = [sitesQ, networksQ, vpnsQ, overviewQ, wifisQ, vipsQ, inLineQ];
+  const loading = [...others, ...shownQs].some((q) => q.isLoading);
+  // a failed read of one site is an error only once the whole lists fail too
+  const queries = [...others, ...(failed ? wholeQs : shownQs)];
   const error = queries.find((q) => q.error)?.error as Error | undefined;
 
   const model = useMemo(
