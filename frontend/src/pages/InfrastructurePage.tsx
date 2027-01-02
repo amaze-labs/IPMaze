@@ -166,12 +166,13 @@ export function InfrastructurePage() {
   const whole = { enabled: !oneSite || offline || failed, ...(oneSite && { refetchOnReconnect: false, refetchOnWindowFocus: false }) };
   const allHostsQ = useQuery({ queryKey: HOSTS_OVERVIEW_KEY, queryFn: listHostsOverview, ...whole });
   const allAppliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, ...sinceOpened, ...whole });
-  // So what the copy answered is stale once back online, for the next view
-  // that shows every site.
+  // So what was read before or from the copy is stale once back online: the
+  // site shown is read again now, the whole lists by the next view that shows
+  // every site.
   useEffect(() => {
     if (!offline) return;
     return () => {
-      for (const queryKey of [HOSTS_OVERVIEW_KEY, APPLIANCES_OVERVIEW_KEY]) void client.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
+      for (const queryKey of [HOSTS_OVERVIEW_KEY, APPLIANCES_OVERVIEW_KEY]) void client.invalidateQueries({ queryKey, refetchType: "none" });
     };
   }, [offline, client]);
   // Both lists from the same side. What was read for the site stays until the
@@ -425,7 +426,7 @@ export function InfrastructurePage() {
               icon={<Share2 size={24} />}
               title={t("page.loadFailed")}
               description={error.message}
-              action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => void q.refetch()) }}
+              action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => [...queries, ...(failed ? siteQs : [])].forEach((q) => void q.refetch()) }}
             />
           ) : view === "cabling" && shownSites.length > 0 && !shownSites.some(hasCabling) ? (
             <EmptyState
