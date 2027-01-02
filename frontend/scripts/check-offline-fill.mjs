@@ -24,6 +24,7 @@ const NOT_FILLED = {
   listHostApplianceLinks: "read by a form, and a change needs a connection",
   listHostBridges: "read by a form, and a change needs a connection",
   listHostInterfaces: "read by a form, and a change needs a connection",
+  listHostsOverviewAround: "offline the host page reads the whole list from the copy",
   listHostsOverviewOn: "read when a network is about to be deleted, and a change needs a connection",
   listMyInvitations: "answering an invitation needs a connection",
   listPasskeys: "account security, never saved (offlineCache.ts)",

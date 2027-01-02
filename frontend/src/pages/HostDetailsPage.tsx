@@ -7,9 +7,10 @@ import { RefreshCw, Server, Trash2, Unplug } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { Cluster, Host, HostOverviewInterface, Label } from "@/api/schemas";
-import { deleteHost, getHost, getHostOverview, listHostsOverview } from "@/api/endpoints/hosts";
+import { deleteHost, getHost, getHostOverview, listHostsOverview, listHostsOverviewAround } from "@/api/endpoints/hosts";
 import { listHostApplianceLinks, unlinkPort } from "@/api/endpoints/appliances";
 import { detachBridge, unlinkInterface } from "@/api/endpoints/hostLinks";
+import { useOfflineStatus } from "@/api/offlineCache";
 import { updateInterface } from "@/api/endpoints/interfaces";
 import { listSites } from "@/api/endpoints/sites";
 import { listLabels } from "@/api/endpoints/labels";
@@ -41,6 +42,7 @@ import {
 } from "@/components/bonds/ConnectInterfaceModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { wifiConnection } from "@/lib/interfaces";
+import { VmBridgesAround } from "@/lib/useVmBridges";
 import { cabledPortName } from "@/lib/ports";
 import { hostUplinks } from "@/lib/uplinks";
 import { SITE_PARAM } from "@/lib/useSiteScope";
@@ -113,8 +115,28 @@ export function HostDetailsPage() {
     // A 404 will not become a 200 by asking again.
     retry: (count, err) => !isNotFound(err) && count < 1,
   });
-  // Every row: guests, eligible nodes and neighbours are other hosts.
-  const rowsQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
+  // Guests, eligible nodes and neighbours are other hosts: the API picks them
+  // (#754). The whole list, when the hosts page left it here, holds them all
+  // and stands in while there is no answer, a failed one included. Offline
+  // only the whole list was saved.
+  const { offline } = useOfflineStatus();
+  const aroundQuery = useQuery({
+    // An object, so that it is never taken for one host's key.
+    queryKey: ["hosts", "overview", { around: hostId }],
+    queryFn: () => listHostsOverviewAround(hostId as string),
+    enabled: !!hostId && !offline,
+    retry: (count, err) => !isNotFound(err) && count < 1,
+  });
+  // Disabled, it still gives what is cached. Back online it is enabled until
+  // another read says so: neither a reconnection nor a focus may refetch it.
+  const wholeQuery = useQuery({
+    queryKey: ["hosts", "overview"],
+    queryFn: listHostsOverview,
+    enabled: offline,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });
+  const peers = offline ? (wholeQuery.data ?? aroundQuery.data) : (aroundQuery.data ?? wholeQuery.data);
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -174,16 +196,17 @@ export function HostDetailsPage() {
   // another tab) or a tenant switch the query 404s while `row`
   // still holds the old host. The error decides, not the stale row.
   const notFound = rowQuery.isError && isNotFound(rowQuery.error);
-  // Guests, eligible nodes and their names come from the full list: until it
-  // is here, what depends on it shows a neutral placeholder, never "no VMs".
-  const peersKnown = rowsQuery.data !== undefined;
-  const rows = useMemo(() => rowsQuery.data ?? (row ? [row] : []), [rowsQuery.data, row]);
+  // Guests, eligible nodes and their names come from those rows: until they
+  // are here, what depends on it shows a neutral placeholder, never "no VMs".
+  const peersKnown = peers !== undefined;
+  const rows = useMemo(() => peers ?? (row ? [row] : []), [peers, row]);
   const hostsById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   const siteNames = useMemo(
     () => new Map((sitesQuery.data ?? []).map((s) => [s.id, s.name])),
     [sitesQuery.data]
   );
   const siteName = (id: string) => siteNames.get(id);
+  const bridgesAround = useMemo(() => (row ? { row, hosts: peers } : null), [row, peers]);
 
   const deleteMutation = useMutation({
     mutationFn: async () => deleteHost(hostId as string),
@@ -261,167 +284,169 @@ export function HostDetailsPage() {
   const publicRows = lines.flatMap((l) => row.public_addresses.filter((p) => p.listed_uplink_id === l.id));
 
   return (
-    <div className="animate-fade-in @container pb-12">
-      <HostDetailHeader
-        row={row}
-        siteName={siteLabel}
-        backHref={hostsHref}
-        canWrite={canChange(row.id)}
-        onEdit={openEdit}
-        onDelete={() => {
-          // read again: the dialog names the Internet lines that go with it
-          void rowQuery.refetch();
-          setConfirmDeleteOpen(true);
-        }}
-        onPrintLabel={row.kind === "physical" ? () => setPrintOpen(true) : undefined}
-        isEditLoading={editPending}
-        editError={editError}
-        onDismissEditError={() => setEditError(null)}
-        isDeleting={deleteMutation.isPending}
-      />
+    <VmBridgesAround.Provider value={bridgesAround}>
+      <div className="animate-fade-in @container pb-12">
+        <HostDetailHeader
+          row={row}
+          siteName={siteLabel}
+          backHref={hostsHref}
+          canWrite={canChange(row.id)}
+          onEdit={openEdit}
+          onDelete={() => {
+            // read again: the dialog names the Internet lines that go with it
+            void rowQuery.refetch();
+            setConfirmDeleteOpen(true);
+          }}
+          onPrintLabel={row.kind === "physical" ? () => setPrintOpen(true) : undefined}
+          isEditLoading={editPending}
+          editError={editError}
+          onDismissEditError={() => setEditError(null)}
+          isDeleting={deleteMutation.isPending}
+        />
 
-      <HostAnswer row={row} hostsById={hostsById} peersKnown={peersKnown} />
+        <HostAnswer row={row} hostsById={hostsById} peersKnown={peersKnown} />
 
-      <PublicAddressesSection
-        uplinks={lines}
-        rows={publicRows}
-        siteId={row.site_id}
-        hostId={row.id}
-      />
+        <PublicAddressesSection
+          uplinks={lines}
+          rows={publicRows}
+          siteId={row.site_id}
+          hostId={row.id}
+        />
 
-      <PrintLabelModal
-        target={
-          printOpen
-            ? {
-                name: row.hostname,
-                path: `/hosts/${row.id}`,
-                // The address the page leads with (HostAnswer): its first IP.
-                address:
-                  row.interfaces.find((i) => i.ip)?.ip ??
-                  (row.interfaces.some((i) => i.addressing === "dhcp") ? "DHCP" : null),
-                site: siteLabel ?? null,
-                extra: row.cluster ? t("detailPage.printCluster", { cluster: row.cluster.name }) : null,
-                kind: row.role ? ROLE_META[row.role].label : t("common:fields.host"),
-              }
-            : null
-        }
-        context={
-          <>
-            <span className="font-mono">{row.hostname}</span>
-            {siteLabel && ` · ${siteLabel}`}
-          </>
-        }
-        extraLabel={t("common:fields.cluster")}
-        onClose={() => setPrintOpen(false)}
-      />
-
-      <div className="mb-[18px] flex flex-col gap-[18px]">
-        {hostConnections(row).length > 0 && (
-          <Section title={t("connections.title")}>
-            <HostConnections row={row} links />
-          </Section>
-        )}
-
-        <Section title={t("inline.interfaces")} right={row.interfaces.length}>
-          <HostInterfacesTable
-            row={row}
-            siteName={siteName}
-            actions={(iface) => (
-              <InterfaceActions
-                iface={iface}
-                host={row}
-                canWrite={canChange(iface.id)}
-                onConnect={setConnectIface}
-                onDisconnect={(i) => setUnplugging({ kind: "cable", iface: i })}
-                onDetach={(i, bridgeInterfaceId) => setUnplugging({ kind: "bridge", iface: i, bridgeInterfaceId })}
-              />
-            )}
-          />
-        </Section>
-
-        <HostPlacementSection row={row} hostsById={hostsById} peersKnown={peersKnown} />
-        <HostBondsSection row={row} siteName={siteName} />
-        <HostNeighboursSection row={row} rows={rows} siteName={siteName} />
-      </div>
-
-      <MentionsSection link={{ kind: "host", id: row.id }} />
-
-      <Timestamps id={row.id} created={row.created_at} updated={row.updated_at} className="py-2" />
-
-      <HostFormModal
-        isOpen={editingHost !== null}
-        onClose={() => setEditingHost(null)}
-        host={editingHost}
-        labels={labelsQuery.data ?? NO_LABELS}
-        clusters={clustersQuery.data ?? NO_CLUSTERS}
-      />
-
-      <ConnectInterfaceModal
-        isOpen={connectIface !== null}
-        onClose={() => setConnectIface(null)}
-        sourceInterface={connectIface ? asConnectIface(row.id, connectIface) : null}
-        sourceHost={row}
-      />
-
-      <ConfirmDialog
-        isOpen={!!unplugging}
-        onClose={() => setUnplugging(null)}
-        onConfirm={() => {
-          if (unplugging?.kind === "cable") unlinkMutation.mutate(unplugging.iface);
-          else if (unplugging) {
-            detachMutation.mutate({ vmInterfaceId: unplugging.iface.id, bridgeInterfaceId: unplugging.bridgeInterfaceId });
+        <PrintLabelModal
+          target={
+            printOpen
+              ? {
+                  name: row.hostname,
+                  path: `/hosts/${row.id}`,
+                  // The address the page leads with (HostAnswer): its first IP.
+                  address:
+                    row.interfaces.find((i) => i.ip)?.ip ??
+                    (row.interfaces.some((i) => i.addressing === "dhcp") ? "DHCP" : null),
+                  site: siteLabel ?? null,
+                  extra: row.cluster ? t("detailPage.printCluster", { cluster: row.cluster.name }) : null,
+                  kind: row.role ? ROLE_META[row.role].label : t("common:fields.host"),
+                }
+              : null
           }
-        }}
-        title={
-          <Trans
-            t={t}
-            i18nKey={unplugging?.kind === "bridge" ? "detailPage.detachTitle" : "detailPage.disconnectTitle"}
-            values={{ name: unplugging?.iface.label }}
-            components={{ mono: <span className="font-mono" /> }}
-          />
-        }
-        description={
-          unplugging ? (
+          context={
+            <>
+              <span className="font-mono">{row.hostname}</span>
+              {siteLabel && ` · ${siteLabel}`}
+            </>
+          }
+          extraLabel={t("common:fields.cluster")}
+          onClose={() => setPrintOpen(false)}
+        />
+
+        <div className="mb-[18px] flex flex-col gap-[18px]">
+          {hostConnections(row).length > 0 && (
+            <Section title={t("connections.title")}>
+              <HostConnections row={row} links />
+            </Section>
+          )}
+
+          <Section title={t("inline.interfaces")} right={row.interfaces.length}>
+            <HostInterfacesTable
+              row={row}
+              siteName={siteName}
+              actions={(iface) => (
+                <InterfaceActions
+                  iface={iface}
+                  host={row}
+                  canWrite={canChange(iface.id)}
+                  onConnect={setConnectIface}
+                  onDisconnect={(i) => setUnplugging({ kind: "cable", iface: i })}
+                  onDetach={(i, bridgeInterfaceId) => setUnplugging({ kind: "bridge", iface: i, bridgeInterfaceId })}
+                />
+              )}
+            />
+          </Section>
+
+          <HostPlacementSection row={row} hostsById={hostsById} peersKnown={peersKnown} />
+          <HostBondsSection row={row} siteName={siteName} />
+          <HostNeighboursSection row={row} rows={rows} siteName={siteName} />
+        </div>
+
+        <MentionsSection link={{ kind: "host", id: row.id }} />
+
+        <Timestamps id={row.id} created={row.created_at} updated={row.updated_at} className="py-2" />
+
+        <HostFormModal
+          isOpen={editingHost !== null}
+          onClose={() => setEditingHost(null)}
+          host={editingHost}
+          labels={labelsQuery.data ?? NO_LABELS}
+          clusters={clustersQuery.data ?? NO_CLUSTERS}
+        />
+
+        <ConnectInterfaceModal
+          isOpen={connectIface !== null}
+          onClose={() => setConnectIface(null)}
+          sourceInterface={connectIface ? asConnectIface(row.id, connectIface) : null}
+          sourceHost={row}
+        />
+
+        <ConfirmDialog
+          isOpen={!!unplugging}
+          onClose={() => setUnplugging(null)}
+          onConfirm={() => {
+            if (unplugging?.kind === "cable") unlinkMutation.mutate(unplugging.iface);
+            else if (unplugging) {
+              detachMutation.mutate({ vmInterfaceId: unplugging.iface.id, bridgeInterfaceId: unplugging.bridgeInterfaceId });
+            }
+          }}
+          title={
             <Trans
               t={t}
-              i18nKey={
-                unplugging.kind === "bridge"
-                  ? "detailPage.unplugBridge"
-                  : unplugging.iface.wifi
-                    ? "detailPage.unplugWifi"
-                    : "detailPage.unplugCable"
-              }
-              values={{ target: unplugTarget(unplugging) }}
-              components={{ mono: <span className="font-mono text-foreground" /> }}
+              i18nKey={unplugging?.kind === "bridge" ? "detailPage.detachTitle" : "detailPage.disconnectTitle"}
+              values={{ name: unplugging?.iface.label }}
+              components={{ mono: <span className="font-mono" /> }}
             />
-          ) : null
-        }
-        confirmLabel={unplugging?.kind === "bridge" ? t("detailPage.detach") : t("common:actions.disconnect")}
-        cancelLabel={t("common:actions.cancel")}
-        variant="danger"
-        icon={<Unplug size={18} strokeWidth={2} />}
-        isLoading={unlinkMutation.isPending || detachMutation.isPending}
-      />
+          }
+          description={
+            unplugging ? (
+              <Trans
+                t={t}
+                i18nKey={
+                  unplugging.kind === "bridge"
+                    ? "detailPage.unplugBridge"
+                    : unplugging.iface.wifi
+                      ? "detailPage.unplugWifi"
+                      : "detailPage.unplugCable"
+                }
+                values={{ target: unplugTarget(unplugging) }}
+                components={{ mono: <span className="font-mono text-foreground" /> }}
+              />
+            ) : null
+          }
+          confirmLabel={unplugging?.kind === "bridge" ? t("detailPage.detach") : t("common:actions.disconnect")}
+          cancelLabel={t("common:actions.cancel")}
+          variant="danger"
+          icon={<Unplug size={18} strokeWidth={2} />}
+          isLoading={unlinkMutation.isPending || detachMutation.isPending}
+        />
 
-      <ConfirmDialog
-        isOpen={confirmDeleteOpen}
-        onClose={() => setConfirmDeleteOpen(false)}
-        onConfirm={() => deleteMutation.mutate()}
-        title={<Trans t={t} i18nKey="detailPage.deleteTitle" values={{ name: row.hostname }} components={{ mono: <span className="font-mono" /> }} />}
-        description={
-          <>
-            <Trans t={t} i18nKey="detailPage.deleteBody" components={{ b: <span className="text-foreground font-medium" /> }} />
-            <LinesGoNote lines={row.interfaces.flatMap((i) => i.uplink ?? [])} unknown={rowQuery.isError} />
-          </>
-        }
-        confirmLabel={t("detailPage.deleteHost")}
-        cancelLabel={t("common:actions.cancel")}
-        variant="danger"
-        icon={<Trash2 size={18} strokeWidth={2} />}
-        isLoading={deleteMutation.isPending}
-        isChecking={rowQuery.isFetching}
-      />
-    </div>
+        <ConfirmDialog
+          isOpen={confirmDeleteOpen}
+          onClose={() => setConfirmDeleteOpen(false)}
+          onConfirm={() => deleteMutation.mutate()}
+          title={<Trans t={t} i18nKey="detailPage.deleteTitle" values={{ name: row.hostname }} components={{ mono: <span className="font-mono" /> }} />}
+          description={
+            <>
+              <Trans t={t} i18nKey="detailPage.deleteBody" components={{ b: <span className="text-foreground font-medium" /> }} />
+              <LinesGoNote lines={row.interfaces.flatMap((i) => i.uplink ?? [])} unknown={rowQuery.isError} />
+            </>
+          }
+          confirmLabel={t("detailPage.deleteHost")}
+          cancelLabel={t("common:actions.cancel")}
+          variant="danger"
+          icon={<Trash2 size={18} strokeWidth={2} />}
+          isLoading={deleteMutation.isPending}
+          isChecking={rowQuery.isFetching}
+        />
+      </div>
+    </VmBridgesAround.Provider>
   );
 }
 

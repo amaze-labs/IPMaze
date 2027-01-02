@@ -191,7 +191,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
   );
 }
 
-/** Placeholder while the full overview list (guests, node names) loads. */
+/** Placeholder while the other hosts' rows (guests, node names) load. */
 function PlacementSkeleton({ title }: { title: string }) {
   const { t } = useTranslation("hosts");
   return (
@@ -208,7 +208,7 @@ function PlacementSkeleton({ title }: { title: string }) {
 }
 
 /** §3.6 item 4, by kind. Omitted when there is nothing to place.
- *  `peersKnown`: `hostsById` holds the full overview list; until then a
+ *  `peersKnown`: `hostsById` holds the other hosts' rows; until then a
  *  section that needs other hosts shows a skeleton, never an empty answer. */
 export function HostPlacementSection({
   row,

@@ -584,6 +584,16 @@ def test_the_ssh_command_needs_its_options_and_its_address(limited):
         assert ssh(without(hidden)) == (None, True), hidden
 
 
+def test_around_a_host_tells_about_networks_and_placement(limited):
+    with Session(_engine()) as s:
+        host_id = str(s.exec(select(m.Host.id).order_by(m.Host.hostname)).first())
+    path = "/api/hosts/overview"
+    assert limited.get(path, ALL, around_host_id=host_id).status_code == 200
+    for hidden in ("interfaces.network_id", "interfaces.host_id", "hosts.parent_host_ids"):
+        r = limited.get(path, without(hidden), around_host_id=host_id)
+        assert (r.status_code, r.json()["code"]) == (403, "limited_token_needs"), hidden
+
+
 def test_an_ssh_config_says_that_the_options_are_left_out(limited):
     """Always, whether a host has some or not: that would tell which."""
     said = "# the hosts' SSH options are left out: this token doesn't read them"

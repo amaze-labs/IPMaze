@@ -376,7 +376,10 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \
 Every address of a network, with who holds it:
 `GET /api/networks/{id}/addresses`. Usage of every network:
 `GET /api/networks/usage`. Every host with its interfaces, site and cluster
-in one call: `GET /api/hosts/overview`.
+in one call: `GET /api/hosts/overview`. It can be narrowed: `?host_id=` to one
+host, `?network_id=` to the ones with an interface on a network,
+`?around_host_id=` to a host with its guests, their nodes, its own nodes and
+the hosts on its networks. Together they all narrow.
 
 A script that keeps rows in step with another system marks the ones it
 creates with `external_source` (its own name) and `external_id` (their id over
