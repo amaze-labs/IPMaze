@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
-from db_types import ids_in
+from db_types import ids_in, select_rows
 from dependencies import RequestContext, get_context, get_session
 from models import (
     ApplianceLink,
@@ -296,23 +296,23 @@ def read_hosts_overview(
         return OverviewWifi(wifi_id=w.id, ssid=w.ssid, aps=sorted(aps, key=lambda r: (r.name, str(r.id))))
 
     labels_by_host: dict[UUID, list[Ref]] = {hid: [] for hid in target_ids}
-    for hid, label in session.exec(
+    for hid, label_id, name in session.exec(
         scope_list(
-            select(HostLabel.host_id, Label)
+            select(HostLabel.host_id, Label.id, Label.name)
             .join(Label, Label.id == HostLabel.label_id)
             .where(ids_in(session, HostLabel.host_id, target_ids)),
             Label,
             ctx,
         )
     ).all():
-        labels_by_host[hid].append(Ref(id=label.id, name=label.name))
+        labels_by_host[hid].append(Ref(id=label_id, name=name))
 
     # Placement both ways in one query: the targets' eligible nodes, and the
     # VMs placed on a target (its guests — full list even under a filter).
     parents_by_vm: dict[UUID, list[UUID]] = {hid: [] for hid in target_ids}
     guests_by_node: dict[UUID, list[UUID]] = {hid: [] for hid in target_ids}
     placements = session.exec(
-        select(HostParent)
+        select_rows(HostParent)
         .where(or_(ids_in(session, HostParent.vm_host_id, target_ids), ids_in(session, HostParent.parent_host_id, target_ids)))
         .order_by(HostParent.created_at, HostParent.parent_host_id)
     ).all()
@@ -341,7 +341,7 @@ def read_hosts_overview(
         )
 
     ifaces = session.exec(
-        scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.host_id, target_ids))
+        scope_list(select_rows(Interface), Interface, ctx).where(ids_in(session, Interface.host_id, target_ids))
     ).all()
     iface_ids = [i.id for i in ifaces]
     ifaces_by_id = {i.id: i for i in ifaces}
@@ -381,7 +381,7 @@ def read_hosts_overview(
         ).all()
         rank = load_unnumbered_indexes(session, {appliance.id for _, _, appliance in cable_rows})
         link_ids = {link.id: link.peer_interface_id for link in session.exec(
-            scope_list(select(ApplianceLink), ApplianceLink, ctx).where(ids_in(session, ApplianceLink.peer_interface_id, iface_ids))
+            scope_list(select_rows(ApplianceLink), ApplianceLink, ctx).where(ids_in(session, ApplianceLink.peer_interface_id, iface_ids))
         ).all()}
         for link_id, path in load_paths(session, ApplianceLink, link_ids).items():
             path_of[link_ids[link_id]] = path[::-1]
@@ -408,7 +408,7 @@ def read_hosts_overview(
                 interface=None,
             )
         host_cables = session.exec(
-            scope_list(select(HostLink), HostLink, ctx).where(
+            scope_list(select_rows(HostLink), HostLink, ctx).where(
                 or_(ids_in(session, HostLink.interface_a_id, iface_ids), ids_in(session, HostLink.interface_b_id, iface_ids))
             )
         ).all()
@@ -423,7 +423,7 @@ def read_hosts_overview(
                 host_peer[hl.interface_b_id] = hl.interface_a_id
                 path_of[hl.interface_b_id] = host_paths.get(hl.id, [])[::-1]
         bridges_raw = session.exec(
-            scope_list(select(InterfaceBridge), InterfaceBridge, ctx).where(
+            scope_list(select_rows(InterfaceBridge), InterfaceBridge, ctx).where(
                 ids_in(session, InterfaceBridge.vm_interface_id, iface_ids)
             )
         ).all()
@@ -433,7 +433,7 @@ def read_hosts_overview(
     far_ifaces = dict(ifaces_by_id)
     if far_ids:
         for i in session.exec(
-            scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.id, far_ids))
+            scope_list(select_rows(Interface), Interface, ctx).where(ids_in(session, Interface.id, far_ids))
         ).all():
             far_ifaces[i.id] = i
         networks_by_id.need(far_ifaces[i].network_id for i in far_ids if i in far_ifaces)

@@ -5,9 +5,9 @@ loaded at the start, or only what the answer turns out to need."""
 from typing import Any, Iterable, Optional
 from uuid import UUID
 
-from sqlmodel import Session, select
+from sqlmodel import Session
 
-from db_types import ids_in
+from db_types import ids_in, select_rows
 from dependencies import RequestContext
 from routers._scope import scope_list
 
@@ -21,7 +21,7 @@ class ById(dict[UUID, Any]):
     def __init__(self, session: Session, ctx: RequestContext, model: type, *where: Any, whole: bool):
         super().__init__()
         self._session, self._whole, self._asked = session, whole, set()
-        self._rows = scope_list(select(model), model, ctx).where(*where)
+        self._rows = scope_list(select_rows(model), model, ctx).where(*where)
         self._id = model.id
         if whole:
             self._add(self._rows)

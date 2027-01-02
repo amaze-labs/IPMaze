@@ -27,7 +27,7 @@ from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
-from db_types import ids_in
+from db_types import ids_in, select_rows
 from dependencies import RequestContext, get_context, get_session
 from models import (
     AP_UPLINK_PORT_NUMBER,
@@ -327,7 +327,7 @@ def read_appliances_overview(
     # A link is stored once, from `port_id`; either side may be ours.
     port_link: dict[UUID, tuple[str, UUID]] = {}
     cable_of: dict[UUID, tuple[UUID, bool]] = {}  # the cable, and whether it is stored from the other end
-    links = scope_list(select(ApplianceLink), ApplianceLink, ctx)
+    links = scope_list(select_rows(ApplianceLink), ApplianceLink, ctx)
     if not whole:
         links = links.where(or_(
             ids_in(session, ApplianceLink.port_id, cabled), ids_in(session, ApplianceLink.peer_port_id, cabled),
@@ -358,7 +358,7 @@ def read_appliances_overview(
         {
             i.id: i
             for i in session.exec(
-                scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.id, iface_ids))
+                scope_list(select_rows(Interface), Interface, ctx).where(ids_in(session, Interface.id, iface_ids))
             ).all()
         }
         if iface_ids
@@ -366,7 +366,7 @@ def read_appliances_overview(
     )
     host_ids = {i.host_id for i in ifaces.values()}
     hosts = (
-        {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx).where(ids_in(session, Host.id, host_ids))).all()}
+        {h.id: h for h in session.exec(scope_list(select_rows(Host), Host, ctx).where(ids_in(session, Host.id, host_ids))).all()}
         if host_ids
         else {}
     )
@@ -415,7 +415,7 @@ def read_appliances_overview(
     clients_by_appliance: dict[UUID, list[WifiClient]] = {aid: [] for aid in target_ids}
     on_air = {w.id for refs in wifis_by_appliance.values() for w in refs}
     if on_air:
-        clients = scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.wifi_id, on_air))
+        clients = scope_list(select_rows(Interface), Interface, ctx).where(ids_in(session, Interface.wifi_id, on_air))
         if not whole:
             joined = select(InterfaceWifiAp.interface_id).where(ids_in(session, InterfaceWifiAp.appliance_id, target_ids))
             sites = {a.site_id for a in targets if wifis_by_appliance[a.id]}
@@ -426,7 +426,7 @@ def read_appliances_overview(
         w_hosts = {
             h.id: h
             for h in session.exec(
-                scope_list(select(Host), Host, ctx).where(ids_in(session, Host.id, {i.host_id for i in wireless}))
+                scope_list(select_rows(Host), Host, ctx).where(ids_in(session, Host.id, {i.host_id for i in wireless}))
             ).all()
         } if wireless else {}
         aps_of = interface_ap_ids(session, [i.id for i in wireless])

@@ -6,6 +6,7 @@ from api_errors import api_error, from_value_error
 from sqlmodel import Session, select
 
 from db_lock import lock_row
+from db_types import select_rows
 from models import (
     Bond,
     Interface,
@@ -45,6 +46,11 @@ from routers._scope import in_sites, owner_fields, scope_list, scoped_get
 router = APIRouter(dependencies=[Depends(get_context)])
 
 
+# What a row holds itself. Given as a dict: `update=` on a row looks each field
+# up through a wrapper in Python, half the time of a long list (#753).
+_STORED = tuple(InterfaceRead.model_fields.keys() - {"wifi_ap_ids", "public_addresses"})
+
+
 def _reads(session: Session, rows: list[Interface]) -> list[InterfaceRead]:
     """The rows as the API reads them, each with the APs it joins (#363) and
     its public addresses (#610)."""
@@ -52,7 +58,8 @@ def _reads(session: Session, rows: list[Interface]) -> list[InterfaceRead]:
     aps = interface_ap_ids(session, ids)
     addresses = addresses_by(session, PublicAddress.interface_id, ids)
     return [
-        InterfaceRead.model_validate(i, update={
+        InterfaceRead.model_validate({
+            **{name: getattr(i, name) for name in _STORED},
             "wifi_ap_ids": sorted(aps[i.id], key=str), "public_addresses": addresses.get(i.id, []),
         })
         for i in rows
@@ -372,7 +379,7 @@ def read_interfaces(
     ctx: RequestContext = Depends(get_context),
     host_id: Optional[UUID] = None,
 ):
-    statement = scope_list(select(Interface), Interface, ctx)
+    statement = scope_list(select_rows(Interface), Interface, ctx)
     if host_id is not None:
         statement = statement.where(Interface.host_id == host_id)
     # Each host's interfaces in their order (#199), hosts kept together.

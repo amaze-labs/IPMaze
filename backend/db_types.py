@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any, Iterable, Optional
 from uuid import UUID
 
-from sqlalchemy import Integer, String, any_, bindparam, false, func, select, type_coerce
+from sqlalchemy import Integer, String, any_, bindparam, false, func, inspect, select, type_coerce
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
@@ -69,6 +70,19 @@ def ids_in(session: Session, column: Any, ids: Iterable[UUID]) -> Any:
     # SQLite stores UUIDs as 32-character lowercase hex strings.
     listed = bindparam(None, value=json.dumps([v.hex for v in values]), type_=String(), unique=True)
     return type_coerce(column, String).in_(select(func.json_each(listed).table_valued("value").c.value))
+
+
+@lru_cache(maxsize=None)
+def _columns(model: type) -> tuple[Any, ...]:
+    return tuple(getattr(model, c.key) for c in inspect(model).column_attrs)
+
+
+def select_rows(model: type) -> Any:
+    """`select(model)` for a list that is only read (#753): the same SQL, so the
+    same rows in the same order, as plain rows with the model's attributes. The
+    session keeps no object for each of them, which is most of what a long list
+    costs. Still an ORM statement: the filter on sites reaches it (#742)."""
+    return select(*_columns(model))
 
 
 class folded(FunctionElement):

@@ -33,7 +33,7 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import hold_and_refresh, lock_row, lock_rows
-from db_types import ids_in
+from db_types import ids_in, select_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     CLOUD_ADDRESS_KINDS,
@@ -180,7 +180,7 @@ def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) 
     ports: dict[UUID, list[AppliancePort]] = {i: [] for i in ids}
     owner: dict[UUID, UUID] = {}
     for p in session.exec(
-        select(AppliancePort).where(ids_in(session, AppliancePort.appliance_id, ids)).order_by(AppliancePort.number)
+        select_rows(AppliancePort).where(ids_in(session, AppliancePort.appliance_id, ids)).order_by(AppliancePort.number)
     ).all():
         ports[p.appliance_id].append(p)
         owner[p.id] = p.appliance_id
@@ -195,7 +195,7 @@ def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) 
     links: dict[UUID, list[ApplianceLink]] = {i: [] for i in ids}
     ours = select(AppliancePort.id).where(ids_in(session, AppliancePort.appliance_id, ids))
     for ln in session.exec(
-        select(ApplianceLink).where(or_(ApplianceLink.port_id.in_(ours), ApplianceLink.peer_port_id.in_(ours)))
+        select_rows(ApplianceLink).where(or_(ApplianceLink.port_id.in_(ours), ApplianceLink.peer_port_id.in_(ours)))
     ).all():
         for appliance_id in {owner.get(ln.port_id), owner.get(ln.peer_port_id)} - {None}:
             links[appliance_id].append(ln)
@@ -217,8 +217,13 @@ def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
     return _serialize_appliances(session, [a])[0]
 
 
+# What a port's row holds itself, given as a dict like an interface's (`_STORED`
+# in `routers/interfaces.py`, #753).
+_PORT_STORED = tuple(AppliancePortRead.model_fields.keys() - {"bridges"})
+
+
 def _port_read(port: AppliancePort, bridges: list[PortBridge]) -> AppliancePortRead:
-    return AppliancePortRead.model_validate(port, from_attributes=True, update={"bridges": bridges})
+    return AppliancePortRead.model_validate({**{name: getattr(port, name) for name in _PORT_STORED}, "bridges": bridges})
 
 
 def _serialize_port(session: Session, port: AppliancePort) -> AppliancePortRead:
@@ -703,7 +708,7 @@ def read_appliances(
 ):
     """`network_id`: the ones with an address on that network. `wifi_id`: the
     ones that broadcast that Wi-Fi."""
-    statement = scope_list(select(NetworkAppliance), NetworkAppliance, ctx)
+    statement = scope_list(select_rows(NetworkAppliance), NetworkAppliance, ctx)
     if kind:
         statement = statement.where(NetworkAppliance.kind.in_(kind))
     if site_id is not None:
