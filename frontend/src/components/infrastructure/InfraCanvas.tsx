@@ -140,6 +140,8 @@ export default function InfraCanvas({
   const fitted = useRef<El[] | null>(null);
   /** The image files already loaded once: Excalidraw draws them right away. */
   const loaded = useRef(new Set<string>());
+  /** What the canvas shows, as text: Excalidraw writes in the elements it is given. */
+  const shown = useRef("");
   /** The font the next drawing waits for. */
   const waiting = useRef<Promise<unknown> | null>(null);
 
@@ -250,17 +252,21 @@ export default function InfraCanvas({
   useEffect(() => {
     if (!api || !ready || !files) return;
     let live = true;
+    // The same drawing made again, from a newer answer: a large one takes
+    // seconds to redraw, and the viewer may have zoomed in meanwhile.
+    const scene = `${dark} ${JSON.stringify(drawn)}`;
     const draw = () => {
-      api.updateScene({
-        elements: drawn as never,
-        appState: { viewBackgroundColor: dark ? darkColor(PAPER) : PAPER },
-      });
-      // after the scene: it starts loading the images the scene shows
-      api.addFiles(Object.values(files) as never);
-      if (fitted.current !== elements) {
-        fitted.current = elements;
-        requestAnimationFrame(fit);
+      if (shown.current !== scene) {
+        shown.current = scene;
+        api.updateScene({
+          elements: drawn as never,
+          appState: { viewBackgroundColor: dark ? darkColor(PAPER) : PAPER },
+        });
+        // after the scene: it starts loading the images the scene shows
+        api.addFiles(Object.values(files) as never);
+        if (fitted.current !== elements) requestAnimationFrame(fit);
       }
+      fitted.current = elements;
       // Once an image is loaded, Excalidraw redraws the elements that asked for
       // it. A scene that replaced them meanwhile would keep the grey placeholder,
       // so its images are given again, as new objects, when ours have loaded:

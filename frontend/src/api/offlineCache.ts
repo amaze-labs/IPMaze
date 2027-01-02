@@ -38,9 +38,10 @@ export function isCacheable(method: string | undefined, url: URL): boolean {
     available() &&
     (method ?? "GET").toUpperCase() === "GET" &&
     url.pathname.startsWith("/api/") &&
-    // The hosts around one host (#754): one overlapping list per host page
-    // visited, never read back, as offline that page reads the whole list.
+    // What is around one host or one site (#754): one overlapping list per page
+    // visited, never read back, as offline those pages read the whole list.
     !url.searchParams.has("around_host_id") &&
+    !url.searchParams.has("around_site_id") &&
     !NEVER.some((re) => re.test(url.pathname))
   );
 }
