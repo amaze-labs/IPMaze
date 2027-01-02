@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Excalidraw, exportToSvg, getCommonBounds, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { Excalidraw, exportToSvg, FONT_FAMILY, getCommonBounds, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 
@@ -78,6 +78,37 @@ const imageLoaded = (src: string) =>
     img.src = src;
   });
 
+/** How long a drawing waits for its font before it is drawn without. */
+const FONT_WAIT_MS = 1000;
+
+/**
+ * The font files the scene's text needs, loading; null when they are all here.
+ * Excalidraw asks for them only as it draws, then throws every text away and
+ * draws the scene again (#754). It declared them all when it was mounted: the
+ * characters pick the files, and a font it didn't declare asks for none.
+ */
+function fontsFor(elements: El[]): Promise<unknown> | null {
+  const chars = new Map<unknown, Set<string>>();
+  for (const e of elements) {
+    if (e.type !== "text") continue;
+    const set = chars.get(e.fontFamily) ?? new Set<string>();
+    chars.set(e.fontFamily, set);
+    for (const c of String(e.text)) set.add(c);
+  }
+  const missing = Object.entries(FONT_FAMILY).flatMap(([name, id]) => {
+    const text = [...(chars.get(id) ?? [])].join(""), font = `16px "${name}"`;
+    return text && !document.fonts.check(font, text) ? [{ font, text }] : [];
+  });
+  if (!missing.length) return null;
+  return Promise.race([
+    Promise.all(missing.map((m) => document.fonts.load(m.font, m.text)))
+      // `ready` comes once Excalidraw has been told, or it would redraw
+      .then(() => document.fonts.ready)
+      .catch(() => null),
+    new Promise((done) => setTimeout(done, FONT_WAIT_MS)),
+  ]);
+}
+
 /** How much of the canvas a drawing takes when it opens. */
 const FILL = 0.95;
 /** Excalidraw's own floor: nobody can zoom out further by hand. */
@@ -109,6 +140,8 @@ export default function InfraCanvas({
   const fitted = useRef<El[] | null>(null);
   /** The image files already loaded once: Excalidraw draws them right away. */
   const loaded = useRef(new Set<string>());
+  /** The font the next drawing waits for. */
+  const waiting = useRef<Promise<unknown> | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -216,28 +249,33 @@ export default function InfraCanvas({
   // a new scene: replace it, then fit it; a new theme only recolours it
   useEffect(() => {
     if (!api || !ready || !files) return;
-    api.updateScene({
-      elements: drawn as never,
-      appState: { viewBackgroundColor: dark ? darkColor(PAPER) : PAPER },
-    });
-    // after the scene: it starts loading the images the scene shows
-    api.addFiles(Object.values(files) as never);
-    if (fitted.current !== elements) {
-      fitted.current = elements;
-      requestAnimationFrame(fit);
-    }
-    // Once an image is loaded, Excalidraw redraws the elements that asked for
-    // it. A scene that replaced them meanwhile would keep the grey placeholder,
-    // so its images are given again, as new objects, when ours have loaded:
-    // the same URLs, asked for after Excalidraw's.
-    const missing = [...new Set(drawn.flatMap((e) => (e.type === "image" ? [String(e.fileId)] : [])))].filter((id) => files[id] && !loaded.current.has(id));
-    if (!missing.length) return;
     let live = true;
-    void Promise.all(missing.map((id) => imageLoaded((files[id] as { dataURL: string }).dataURL))).then(() => {
-      if (!live) return;
-      missing.forEach((id) => loaded.current.add(id));
-      api.updateScene({ elements: api.getSceneElements().map((e) => (e.type === "image" ? { ...e } : e)) });
-    });
+    const draw = () => {
+      api.updateScene({
+        elements: drawn as never,
+        appState: { viewBackgroundColor: dark ? darkColor(PAPER) : PAPER },
+      });
+      // after the scene: it starts loading the images the scene shows
+      api.addFiles(Object.values(files) as never);
+      if (fitted.current !== elements) {
+        fitted.current = elements;
+        requestAnimationFrame(fit);
+      }
+      // Once an image is loaded, Excalidraw redraws the elements that asked for
+      // it. A scene that replaced them meanwhile would keep the grey placeholder,
+      // so its images are given again, as new objects, when ours have loaded:
+      // the same URLs, asked for after Excalidraw's.
+      const missing = [...new Set(drawn.flatMap((e) => (e.type === "image" ? [String(e.fileId)] : [])))].filter((id) => files[id] && !loaded.current.has(id));
+      if (!missing.length) return;
+      void Promise.all(missing.map((id) => imageLoaded((files[id] as { dataURL: string }).dataURL))).then(() => {
+        if (!live) return;
+        missing.forEach((id) => loaded.current.add(id));
+        api.updateScene({ elements: api.getSceneElements().map((e) => (e.type === "image" ? { ...e } : e)) });
+      });
+    };
+    const fonts = fontsFor(drawn);
+    waiting.current = fonts && fonts.then(() => live && draw());
+    if (!fonts) draw();
     return () => {
       live = false;
     };
@@ -267,6 +305,7 @@ export default function InfraCanvas({
   const exporter = useCallback(
     async (kind: ExportKind) => {
       if (!api) return;
+      await waiting.current;
       const els = lightElements(api.getSceneElements(), elements);
       const fs = api.getFiles();
       const appState = { exportBackground: true, viewBackgroundColor: PAPER, exportWithDarkMode: kind.endsWith("dark"), exportScale: 2 };
