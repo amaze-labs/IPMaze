@@ -597,8 +597,8 @@ def test_around_a_host_tells_about_networks_and_placement(limited):
 def test_around_a_site_tells_about_places_and_cables(limited):
     with Session(_engine()) as s:
         site_id = str(s.exec(select(m.Site.id).order_by(m.Site.name)).first())
-    both = ("appliances.site_id", "networks.site_id", "appliances.network_ids", "appliances.kind", "ports.links",
-            "appliances.wireless_uplink_id", "vips.appliance_ids")
+    both = ("appliances.site_id", "networks.site_id", "appliances.network_ids", "appliances.kind", "appliances.virtual",
+            "ports.links", "appliances.wireless_uplink_id", "vips.appliance_ids")
     for path, needed in (
         ("/api/appliances/overview", both),
         ("/api/hosts/overview", (*both, "hosts.site_id", "interfaces.network_id", "interfaces.host_id",

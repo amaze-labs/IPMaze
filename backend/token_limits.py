@@ -1559,15 +1559,16 @@ _INVENTORY = (
     "interfaces.addressing", "interfaces.network_id",
 )
 
-# path -> what the token must read at all, and the shape of the answer.
 # Who is in the answer says who stands at the site, who has an address there,
 # what is cabled to what, the routers of one VIP and whose the public addresses
 # that come in there are; a virtual router brings the ones of its other networks.
 _AROUND_A_SITE = (
-    "appliances.site_id", "networks.site_id", "appliances.network_ids", "appliances.kind", "ports.links",
-    "appliances.wireless_uplink_id", "vips.appliance_ids", "lines.site_id", *_PUBLIC_OWNER, "lines.appliance_id",
+    "appliances.site_id", "networks.site_id", "appliances.network_ids", "appliances.kind",
+    "appliances.virtual", "ports.links", "appliances.wireless_uplink_id", "vips.appliance_ids", "lines.site_id",
+    *_PUBLIC_OWNER, "lines.appliance_id",
 )
 
+# path -> what the token must read at all, and the shape of the answer.
 ROUTES: dict[str, Route] = {
     "/api/sites": _route("sites", shape="SiteRead"),
     "/api/sites/{site_id}": _route("sites", shape="SiteRead"),
