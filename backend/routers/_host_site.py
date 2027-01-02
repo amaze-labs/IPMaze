@@ -18,6 +18,7 @@ from collections import defaultdict
 from typing import Iterable, Mapping, Optional
 from uuid import UUID
 
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_types import ids_in
@@ -180,6 +181,49 @@ def load_host_sites(
     host_ids = set(host_ids)
     direct = _direct_sites(session, host_ids, networks_only=networks_only)
     return direct if networks_only else settle_host_sites(session, direct, host_ids)
+
+
+def hosts_maybe_at(session: Session, site_ids: Iterable[UUID]) -> set[UUID]:
+    """Every host these sites may be the derived Site of, and some they are
+    not (#754): whoever something votes for there, the VMs that may run on
+    those, and the other members of their clusters. So that one site's hosts
+    are found without working out everybody's: `load_host_sites` of these then
+    decides, on all their votes."""
+    site_ids = set(site_ids)
+    if not site_ids:
+        return set()
+    on_network = set(session.exec(
+        select(Interface.host_id).join(Network, Network.id == Interface.network_id)
+        .where(ids_in(session, Network.site_id, site_ids)).distinct()
+    ).all())
+    lines = (
+        select(Uplink.id).join(AppliancePort, AppliancePort.id == Uplink.port_id)
+        .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
+        .where(ids_in(session, NetworkAppliance.site_id, site_ids))
+    )
+    own_lines = session.exec(
+        select(Uplink.id).join(Interface, Interface.id == Uplink.interface_id)
+        .where(ids_in(session, Interface.host_id, on_network))
+    ).all() if on_network else ()
+    voted = on_network | set(session.exec(
+        select(Interface.host_id).join(PublicAddress, PublicAddress.interface_id == Interface.id)
+        .where(Interface.network_id.is_(None), or_(
+            ids_in(session, PublicAddress.site_id, site_ids), PublicAddress.uplink_id.in_(lines),
+            ids_in(session, PublicAddress.uplink_id, own_lines),
+        )).distinct()
+    ).all())
+    if not voted:
+        return set()
+    guests = session.exec(
+        select(HostParent.vm_host_id).where(ids_in(session, HostParent.parent_host_id, voted)).distinct()
+    ).all()
+    clusters = session.exec(
+        select(Host.cluster_id).where(ids_in(session, Host.id, voted), Host.cluster_id.is_not(None)).distinct()
+    ).all()
+    members = session.exec(
+        select(Host.id).where(ids_in(session, Host.cluster_id, clusters))
+    ).all() if clusters else ()
+    return voted.union(guests, members)
 
 
 def load_router_line_sites(

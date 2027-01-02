@@ -49,6 +49,7 @@ from models import (
     Wifi,
     broadcasting,
 )
+from routers._around import ById
 from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
@@ -58,7 +59,7 @@ from routers._in_line import Path, PoeInjector, load_paths, poe_in, read_path
 from routers._link_speed import link_speed
 from routers._poe import PoeState
 from routers._port_name import load_unnumbered_indexes
-from routers._public_address_rows import PublicAddressLists, PublicAddressRow
+from routers._public_address_rows import Around, PublicAddressLists, PublicAddressRow
 from routers._public_addresses import addresses_by, uplink_reads
 from routers._scope import scope_list
 from ssh_options import SshConnect, ssh_connect
@@ -217,46 +218,46 @@ def read_hosts_overview(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    # Every in-scope host, once: the target rows, but also the names of the
-    # far ends (cabled peer, bridge node, guests) — those can sit outside a
-    # `?host_id=` filter while still being in scope.
     """Every host with its interfaces (address, network, addressing, cable or
     Wi-Fi, a display `label` for an unnamed one), bonds, labels, cluster, site
     HA placement (`parent_host_ids`, `guest_ids`) and the virtual appliances
     that may run on it (`appliances`) in one call — the read
     that answers "what is on my network". `host_id` narrows it to one host,
     `network_id` to the ones with an interface on that network."""
-    all_hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
+    # Every in-scope host, once: the target rows, but also the names of the
+    # far ends (cabled peer, bridge node, guests) — those can sit outside the
+    # filters while still being in scope. With one, each is read when needed
+    # (#754).
+    whole = host_id is None and network_id is None
+    all_hosts = ById(session, ctx, Host, whole=whole)
     if host_id is not None:
+        all_hosts.need([host_id])
         if host_id not in all_hosts:
             raise api_error("host_not_found")
         targets = [all_hosts[host_id]]
-    else:
-        targets = sorted(all_hosts.values(), key=lambda h: (h.hostname, str(h.id)))
     if network_id is not None:
         seen = select(Network.id).where(Network.id == network_id)  # a hidden one is on nobody (#742)
         on_it = set(session.exec(select(Interface.host_id).where(Interface.network_id.in_(seen))).all())
+    if host_id is None:
+        if network_id is not None:
+            all_hosts.need(on_it)
+        targets = sorted(all_hosts.values(), key=lambda h: (h.hostname, str(h.id)))
+    if network_id is not None:
         targets = [h for h in targets if h.id in on_it]
     if not targets:
         return []
     target_ids = [h.id for h in targets]
 
-    networks_by_id = {n.id: n for n in session.exec(scope_list(select(Network), Network, ctx)).all()}
-    overlay_network_ids = site_excluded_network_ids(
-        networks_by_id.values(), session.exec(scope_list(select(Overlay), Overlay, ctx)).all()
-    )
-    clusters = {c.id: c for c in session.exec(scope_list(select(Cluster), Cluster, ctx)).all()}
-    wifis_by_id = {w.id: w for w in session.exec(scope_list(select(Wifi), Wifi, ctx)).all()}
-    ap_names = {
-        a.id: a.name
-        for a in session.exec(scope_list(select(NetworkAppliance), NetworkAppliance, ctx).where(broadcasting())).all()
-    }
+    networks_by_id = ById(session, ctx, Network, whole=whole)
+    clusters = ById(session, ctx, Cluster, whole=whole)
+    wifis_by_id = ById(session, ctx, Wifi, whole=whole)
+    aps_by_id = ById(session, ctx, NetworkAppliance, broadcasting(), whole=whole)
 
     def _wifi(i: Interface) -> Optional[OverviewWifi]:
         w = wifis_by_id.get(i.wifi_id) if i.wifi_id is not None else None
         if w is None:
             return None
-        aps = [Ref(id=a, name=ap_names[a]) for a in aps_of.get(i.id, []) if a in ap_names]
+        aps = [Ref(id=a, name=aps_by_id[a].name) for a in aps_of.get(i.id, []) if a in aps_by_id]
         return OverviewWifi(wifi_id=w.id, ssid=w.ssid, aps=sorted(aps, key=lambda r: (r.name, str(r.id))))
 
     labels_by_host: dict[UUID, list[Ref]] = {hid: [] for hid in target_ids}
@@ -275,11 +276,13 @@ def read_hosts_overview(
     # VMs placed on a target (its guests — full list even under a filter).
     parents_by_vm: dict[UUID, list[UUID]] = {hid: [] for hid in target_ids}
     guests_by_node: dict[UUID, list[UUID]] = {hid: [] for hid in target_ids}
-    for hp in session.exec(
+    placements = session.exec(
         select(HostParent)
         .where(or_(ids_in(session, HostParent.vm_host_id, target_ids), ids_in(session, HostParent.parent_host_id, target_ids)))
         .order_by(HostParent.created_at, HostParent.parent_host_id)
-    ).all():
+    ).all()
+    all_hosts.need(i for hp in placements for i in (hp.vm_host_id, hp.parent_host_id))
+    for hp in placements:
         if hp.vm_host_id not in all_hosts or hp.parent_host_id not in all_hosts:
             continue
         if hp.vm_host_id in parents_by_vm:
@@ -307,6 +310,13 @@ def read_hosts_overview(
     ).all()
     iface_ids = [i.id for i in ifaces]
     ifaces_by_id = {i.id: i for i in ifaces}
+    networks_by_id.need(i.network_id for i in ifaces)
+    wifis_by_id.need(i.wifi_id for i in ifaces)
+    clusters.need([*(h.cluster_id for h in targets), *(all_hosts[p[0]].cluster_id for p in parents_by_vm.values() if p)])
+    overlays = scope_list(select(Overlay), Overlay, ctx)
+    if not whole:
+        overlays = overlays.where(ids_in(session, Overlay.network_id, networks_by_id))
+    overlay_network_ids = site_excluded_network_ids(networks_by_id.values(), session.exec(overlays).all())
 
     bonds = session.exec(
         scope_list(select(Bond), Bond, ctx).where(ids_in(session, Bond.host_id, target_ids))
@@ -391,6 +401,8 @@ def read_hosts_overview(
             scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.id, far_ids))
         ).all():
             far_ifaces[i.id] = i
+        networks_by_id.need(far_ifaces[i].network_id for i in far_ids if i in far_ifaces)
+        all_hosts.need(far_ifaces[i].host_id for i in far_ids if i in far_ifaces)
 
     def _host_cable(peer_id: UUID) -> Optional[CabledTo]:
         peer = far_ifaces.get(peer_id)
@@ -436,9 +448,10 @@ def read_hosts_overview(
     for lst in bridges_by_iface.values():
         lst.sort(key=lambda x: (x.hostname, x.interface, str(x.bridge_interface_id)))
 
+    own_lines = Uplink.interface_id.is_not(None) if whole else ids_in(session, Uplink.interface_id, iface_ids)
     uplink_of = {
         u.interface_id: u
-        for u in uplink_reads(session, session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.interface_id.is_not(None))).all())
+        for u in uplink_reads(session, session.exec(scope_list(select(Uplink), Uplink, ctx).where(own_lines)).all())
     }
 
     sites = settle_host_sites(
@@ -446,10 +459,13 @@ def read_hosts_overview(
         derive_host_sites(ifaces, networks_by_id, overlay_network_ids, public_address_sites(session, ifaces)),
         target_ids,
     )
-    addresses = PublicAddressLists(session, ctx)
+    addresses = PublicAddressLists(session, ctx, None if whole else Around(
+        line_ids=[u.id for u in uplink_of.values()], host_ids=target_ids,
+    ))
     addresses_of = addresses_by(session, PublicAddress.interface_id, [i.id for i in ifaces])
 
     aps_of = interface_ap_ids(session, [i.id for i in ifaces if i.wifi_id is not None])
+    aps_by_id.need(a for aps in aps_of.values() for a in aps)
     ifaces_by_host: dict[UUID, list[Interface]] = {hid: [] for hid in target_ids}
     members_by_bond: dict[UUID, list[Interface]] = {}
     device_by_bond: dict[UUID, UUID] = {}

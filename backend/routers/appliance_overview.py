@@ -7,7 +7,8 @@ address (and, for a bond member, the host bond and the address its device row
 carries) — plus the appliance's bonds in member order and the Wi-Fis it
 broadcasts, so the SPA never stitches ports, links, interfaces, hosts and
 bonds together. Built from a FIXED number of bulk queries whatever the
-appliance count.
+appliance count; asked for one appliance, the access points it goes through,
+or that go through it, over the air are one more for each hop.
 
 Every key is always present (`null` / `[]`): the frontend schema is
 nullable-not-optional, so never serialize with `exclude_none`.
@@ -23,6 +24,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from api_errors import api_error
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_types import ids_in
@@ -36,6 +38,7 @@ from models import (
     Cluster,
     Host,
     Interface,
+    InterfaceWifiAp,
     Network,
     NetworkAppliance,
     PanelLayout,
@@ -49,6 +52,7 @@ from models import (
 )
 from routers._appliance_addresses import load_appliance_addresses
 from routers._appliance_placement import load_parent_ids, load_port_bridges
+from routers._around import ById
 from routers._cloud import CloudSubnet, cloud_subnets
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
@@ -57,7 +61,7 @@ from routers._link_speed import link_speed
 from routers._poe import PoeState, port_poe_needed
 from routers._port_name import unnumbered_indexes
 from routers._port_peer import PortPeer, interface_peer, port_peer
-from routers._public_address_rows import PublicAddressLists, PublicAddressRow
+from routers._public_address_rows import Around, PublicAddressLists, PublicAddressRow
 from routers._public_addresses import contains, uplink_reads
 from routers._router_pair import load_router_pairs
 from routers._scope import scope_list
@@ -251,21 +255,40 @@ def _network(net: Network) -> ApplianceNetwork:
     return ApplianceNetwork(id=net.id, subnet=net.subnet, vlan=net.vlan, description=net.description)
 
 
+def _load_air(session: Session, appliances: ById, a: NetworkAppliance) -> Optional[UUID]:
+    """Reads the access points `a` goes through and the ones that go through
+    it (#580), a trip for each hop. Returns the last one on its way, whose
+    cable is its own too."""
+    root, at, seen = None, a.wireless_uplink_id, set()
+    while at is not None and at not in seen:
+        seen.add(at)
+        appliances.need([at])
+        if at not in appliances:
+            break
+        root, at = at, appliances[at].wireless_uplink_id
+    behind, seen = {a.id}, set()
+    while behind:
+        seen |= behind
+        behind = appliances.find(ids_in(session, NetworkAppliance.wireless_uplink_id, behind)) - seen
+    return root
+
+
 @router.get("/api/appliances/overview", response_model=list[ApplianceOverview], tags=["appliances"])
 def read_appliances_overview(
     appliance_id: Optional[UUID] = Query(None),
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    # Every in-scope appliance and port, once: the targets, but also the far
-    # end of a cable, which can sit outside an `?appliance_id=` filter.
     """Every appliance with its management address, its other ones, ports (and what each is
     cabled to), bonds, front panel and Wi-Fis; an AP also lists its Wi-Fi
     clients. `appliance_id` narrows it to one."""
-    appliances = {
-        a.id: a for a in session.exec(scope_list(select(NetworkAppliance), NetworkAppliance, ctx)).all()
-    }
+    # Every in-scope appliance and port, once: the targets, but also the far
+    # end of a cable, which can sit outside an `?appliance_id=` filter. With
+    # one, each is read when needed (#754).
+    whole = appliance_id is None
+    appliances = ById(session, ctx, NetworkAppliance, whole=whole)
     if appliance_id is not None:
+        appliances.need([appliance_id])
         if appliance_id not in appliances:
             raise api_error("appliance_not_found")
         targets = [appliances[appliance_id]]
@@ -275,21 +298,31 @@ def read_appliances_overview(
         return []
     target_ids = {a.id for a in targets}
 
-    ports = {
-        p.id: p
-        for p in session.exec(scope_list(select(AppliancePort), AppliancePort, ctx)).all()
-        if p.appliance_id in appliances
-    }
-    rank = unnumbered_indexes(ports.values(), {a.id: a.kind for a in appliances.values()})
+    ports_by_id = ById(session, ctx, AppliancePort, whole=whole)
+    if not whole:
+        appliances.need(a.cloud_network_id for a in targets)
+        root = _load_air(session, appliances, targets[0])
+        around = target_ids | ({root} - {None})
+        ports_by_id.find(ids_in(session, AppliancePort.appliance_id, around))
+        cabled = [
+            p.id for p in ports_by_id.values()
+            if p.appliance_id in target_ids or p.number == AP_UPLINK_PORT_NUMBER
+        ]
+    own_lines = Uplink.port_id.is_not(None) if whole else ids_in(session, Uplink.port_id, ports_by_id)
     uplink_of = {
         u.port_id: u
-        for u in uplink_reads(session, session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.port_id.is_not(None))).all())
+        for u in uplink_reads(session, session.exec(scope_list(select(Uplink), Uplink, ctx).where(own_lines)).all())
     }
 
     # A link is stored once, from `port_id`; either side may be ours.
     port_link: dict[UUID, tuple[str, UUID]] = {}
     cable_of: dict[UUID, tuple[UUID, bool]] = {}  # the cable, and whether it is stored from the other end
-    for link in session.exec(scope_list(select(ApplianceLink), ApplianceLink, ctx)).all():
+    links = scope_list(select(ApplianceLink), ApplianceLink, ctx)
+    if not whole:
+        links = links.where(or_(
+            ids_in(session, ApplianceLink.port_id, cabled), ids_in(session, ApplianceLink.peer_port_id, cabled),
+        ))
+    for link in session.exec(links).all():
         if link.peer_port_id is not None:
             cable_of[link.peer_port_id] = link.id, True
             port_link[link.port_id] = ("port", link.peer_port_id)
@@ -297,6 +330,14 @@ def read_appliances_overview(
         elif link.peer_interface_id is not None:
             port_link[link.port_id] = ("iface", link.peer_interface_id)
         cable_of[link.port_id] = link.id, False
+    if not whole:
+        ports_by_id.need(peer for kind, peer in port_link.values() if kind == "port")
+        far = {p.appliance_id for p in ports_by_id.values()} - around
+        appliances.need(far)
+        # All of them: an unnumbered port is called by its rank among them.
+        ports_by_id.find(ids_in(session, AppliancePort.appliance_id, far))
+    ports = {p.id: p for p in ports_by_id.values() if p.appliance_id in appliances}
+    rank = unnumbered_indexes(ports.values(), {a.id: a.kind for a in appliances.values()})
     paths = load_paths(session, ApplianceLink, (
         cable for port_id, (cable, _) in cable_of.items()
         if port_id in ports and ports[port_id].appliance_id in target_ids
@@ -322,8 +363,12 @@ def read_appliances_overview(
 
     # Bonds: the targets' own, and the host bonds the far interfaces belong to.
     host_bond_ids = {i.bond_id for i in ifaces.values() if i.bond_id is not None}
-    bonds = session.exec(scope_list(select(Bond), Bond, ctx)).all()
-    bonds_by_id = {b.id: b for b in bonds if b.appliance_id in target_ids or b.id in host_bond_ids}
+    bonds = scope_list(select(Bond), Bond, ctx)
+    if not whole:
+        bonds = bonds.where(or_(ids_in(session, Bond.appliance_id, target_ids), ids_in(session, Bond.id, host_bond_ids)))
+    bonds_by_id = {
+        b.id: b for b in session.exec(bonds).all() if b.appliance_id in target_ids or b.id in host_bond_ids
+    }
     bond_device: dict[UUID, Interface] = {}
     if host_bond_ids:
         for dev in session.exec(
@@ -331,7 +376,15 @@ def read_appliances_overview(
         ).all():
             bond_device[dev.represents_bond_id] = dev
 
-    networks = {n.id: n for n in session.exec(scope_list(select(Network), Network, ctx)).all()}
+    addresses = load_appliance_addresses(session, target_ids)
+    networks = ById(session, ctx, Network, whole=whole)
+    if not whole:
+        networks.find(or_(ids_in(session, Network.cloud_network_id, target_ids), ids_in(session, Network.way_out_id, target_ids)))
+        appliances.need(i for n in networks.values() for i in (n.cloud_network_id, n.way_out_id))
+        networks.need([
+            *(a.management_network_id for a in targets), *(x.network_id for rows in addresses.values() for x in rows),
+            *(i.network_id for i in ifaces.values()),
+        ])
 
     wifis_by_appliance: dict[UUID, list[Ref]] = {aid: [] for aid in target_ids}
     for aid, wifi in session.exec(
@@ -352,7 +405,13 @@ def read_appliances_overview(
     clients_by_appliance: dict[UUID, list[WifiClient]] = {aid: [] for aid in target_ids}
     on_air = {w.id for refs in wifis_by_appliance.values() for w in refs}
     if on_air:
-        wireless = session.exec(scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.wifi_id, on_air))).all()
+        clients = scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.wifi_id, on_air))
+        if not whole:
+            joined = select(InterfaceWifiAp.interface_id).where(ids_in(session, InterfaceWifiAp.appliance_id, target_ids))
+            here = select(Network.id).where(or_(*(Network.site_id == a.site_id for a in targets)))
+            clients = clients.where(or_(Interface.id.in_(joined), Interface.network_id.in_(here)))
+        wireless = session.exec(clients).all()
+        networks.need(i.network_id for i in wireless)
         w_hosts = {
             h.id: h
             for h in session.exec(
@@ -435,7 +494,7 @@ def read_appliances_overview(
 
     parent_ids = load_parent_ids(session, target_ids)
     bridges = load_port_bridges(session, target_ids)
-    pairs = load_router_pairs(session, ctx)
+    pairs = load_router_pairs(session, ctx, None if whole else target_ids)
     node_ids = {n for ids in parent_ids.values() for n in ids}
     nodes = (
         {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx).where(ids_in(session, Host.id, node_ids))).all()}
@@ -462,12 +521,13 @@ def read_appliances_overview(
             "pair": [Ref(id=x.id, name=x.name) for x in pairs.get(a.id, ())],
         }
 
-    addresses = load_appliance_addresses(session, target_ids)
-    public_addresses = PublicAddressLists(session, ctx)
     lines_of: dict[UUID, set[UUID]] = {aid: set() for aid in target_ids}
     for pid, line in uplink_of.items():
         if pid in ports and ports[pid].appliance_id in lines_of:
             lines_of[ports[pid].appliance_id].add(line.id)
+    public_addresses = PublicAddressLists(session, ctx, None if whole else Around(
+        line_ids=set().union(*lines_of.values()), appliance_ids=target_ids,
+    ))
 
     # Wireless uplinks (#580), read both ways.
     uplink_to = {a.id: a.wireless_uplink_id for a in appliances.values()}
@@ -513,8 +573,13 @@ def read_appliances_overview(
         if s.way_out is not None:
             goes_out.setdefault(s.way_out.id, []).append(s)
     gateways = [a for a in targets if a.kind == "vpngw"]
-    vpns = session.exec(scope_list(select(SiteVpn), SiteVpn, ctx)).all() if gateways else []
-    sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()} if vpns else {}
+    here = {a.site_id for a in gateways} - {None}
+    vpns = session.exec(
+        scope_list(select(SiteVpn), SiteVpn, ctx)
+        .where(or_(ids_in(session, SiteVpn.site_a_id, here), ids_in(session, SiteVpn.site_b_id, here)))
+    ).all() if here else []
+    sites = ById(session, ctx, Site, whole=False)
+    sites.need(i for v in vpns for i in (v.site_a_id, v.site_b_id))
 
     def _tunnels(a: NetworkAppliance) -> list[Tunnel]:
         if a.kind != "vpngw":

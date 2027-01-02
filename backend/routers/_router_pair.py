@@ -107,14 +107,19 @@ def refuse_leaving_vips(session: Session, appliance: NetworkAppliance, network_i
         raise api_error("appliance_holds_vip", name=appliance.name, vip=left)
 
 
-def load_router_pairs(session: Session, ctx: RequestContext) -> dict[UUID, list[NetworkAppliance]]:
+def load_router_pairs(
+    session: Session, ctx: RequestContext, appliance_ids: Optional[Iterable[UUID]] = None,
+) -> dict[UUID, list[NetworkAppliance]]:
     """The OTHER routers recorded on the same VIPs, by appliance: absent when
-    there are none."""
+    there are none. With `appliance_ids`, only what is on a VIP of theirs."""
+    theirs = () if appliance_ids is None else (ids_in(session, VipAppliance.vip_id, session.exec(
+        select(VipAppliance.vip_id).where(ids_in(session, VipAppliance.appliance_id, appliance_ids))
+    ).all()),)
     by_vip: dict[UUID, list[NetworkAppliance]] = defaultdict(list)
     for vip_id, appliance in session.exec(scope_list(
         select(VipAppliance.vip_id, NetworkAppliance).join(
             NetworkAppliance, NetworkAppliance.id == VipAppliance.appliance_id
-        ),
+        ).where(*theirs),
         NetworkAppliance, ctx,
     )).all():
         by_vip[vip_id].append(appliance)
