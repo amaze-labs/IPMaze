@@ -144,6 +144,10 @@ export default function InfraCanvas({
   const shown = useRef("");
   /** The font the next drawing waits for. */
   const waiting = useRef<Promise<unknown> | null>(null);
+  /** The scene the canvas holds, in its light colours, and its name: the
+   *  page may already ask for the next one, which waits for its font. */
+  const held = useRef<{ elements: El[]; fileName: string } | null>(null);
+  useEffect(() => () => void (held.current = null), []);
 
   useEffect(() => {
     let live = true;
@@ -267,6 +271,7 @@ export default function InfraCanvas({
         if (fitted.current !== elements) requestAnimationFrame(fit);
       }
       fitted.current = elements;
+      held.current = { elements, fileName };
       // Once an image is loaded, Excalidraw redraws the elements that asked for
       // it. A scene that replaced them meanwhile would keep the grey placeholder,
       // so its images are given again, as new objects, when ours have loaded:
@@ -285,7 +290,7 @@ export default function InfraCanvas({
     return () => {
       live = false;
     };
-  }, [api, ready, files, elements, drawn, dark, fit]);
+  }, [api, ready, files, elements, drawn, dark, fileName, fit]);
 
   useEffect(() => {
     if (!box.current) return;
@@ -310,9 +315,11 @@ export default function InfraCanvas({
 
   const exporter = useCallback(
     async (kind: ExportKind) => {
-      if (!api) return;
-      await waiting.current;
-      const els = lightElements(api.getSceneElements(), elements);
+      // another scene may come, with a wait of its own, during this one
+      for (let w: typeof waiting.current | undefined; w !== waiting.current; ) await (w = waiting.current);
+      const scene = held.current;
+      if (!api || !scene) return;
+      const els = lightElements(api.getSceneElements(), scene.elements);
       const fs = api.getFiles();
       const appState = { exportBackground: true, viewBackgroundColor: PAPER, exportWithDarkMode: kind.endsWith("dark"), exportScale: 2 };
       let blob: Blob, ext: string;
@@ -328,11 +335,11 @@ export default function InfraCanvas({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${fileName}.${ext}`;
+      a.download = `${scene.fileName}.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
-    [api, elements, fileName]
+    [api]
   );
   useEffect(() => onReady(exporter), [exporter, onReady]);
 
