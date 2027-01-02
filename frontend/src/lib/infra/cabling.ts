@@ -1130,7 +1130,10 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
       const lo = short ? hi : Math.min(run.a, run.b);
       const ly = run.up ? run.y - 19 : run.y + 3, last = short ? hi + 14 : hi - 10 - w;
       labels.push(() => {
-        const clear = (lx: number) => !verticals.some((v) => v.x > lx - 6 && v.x < lx + w + 6 && v.y1 < ly + 17 && v.y2 > ly - 1);
+        // only the verticals at the label's height can cross it; the places to
+        // try come from all of them
+        const near = verticals.filter((v) => v.y1 < ly + 17 && v.y2 > ly - 1);
+        const clear = (lx: number) => !near.some((v) => v.x > lx - 6 && v.x < lx + w + 6);
         const lx = [lo + 10, ...verticals.map((v) => v.x + 8).filter((x) => x > lo + 10 && x <= last).sort((a, b) => a - b)].find(clear);
         // crossed wherever it goes: on a ground of its own, still readable
         if (lx == null) d.rect({ x: lo + 7, y: ly, width: w + 6, height: 17, strokeColor: "transparent", backgroundColor: COL.white, roundness: null });
