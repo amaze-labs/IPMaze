@@ -71,6 +71,7 @@
     "usedByHost": "belegt von {{host}} · {{iface}}",
     "usedByVip": "belegt von VIP {{name}}",
     "usedByAppliance": "belegt von {{name}}",
+    "usedByHidden": "belegt von etwas, das du nicht sehen kannst",
     "reservation": "reserviert: {{note}} — Speichern verbraucht sie",
     "gatewayInterface": "das Gateway – nur ein Gerät oder eine VIP kann es übernehmen",
     "gateway": "das Gateway",

@@ -71,6 +71,7 @@
     "usedByHost": "занят: {{host}} · {{iface}}",
     "usedByVip": "занят VIP {{name}}",
     "usedByAppliance": "занят: {{name}}",
+    "usedByHidden": "занят чем-то, чего вы не видите",
     "reservation": "зарезервирован: {{note}} — при сохранении резервирование будет использовано",
     "gatewayInterface": "это шлюз: его может занять только устройство или VIP",
     "gateway": "шлюз",

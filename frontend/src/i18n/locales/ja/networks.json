@@ -71,6 +71,7 @@
     "usedByHost": "{{host}} · {{iface}} が使用中",
     "usedByVip": "VIP {{name}} が使用中",
     "usedByAppliance": "{{name}} が使用中",
+    "usedByHidden": "あなたには見えない項目が使用中",
     "reservation": "予約済み：{{note}} — 保存するとこの予約を使います",
     "gatewayInterface": "ゲートウェイです。使えるのはネットワーク機器か VIP だけです",
     "gateway": "ゲートウェイ",

@@ -40,6 +40,7 @@ from routers._public_addresses import Recorded, load_recorded, owner_kind, used_
 from routers._port_name import load_unnumbered_indexes, port_name
 from routers._scope import owner_fields, scope_list, scoped_get
 from routers._subnet_place import refuse_subnet_twice
+from site_access import everywhere
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -371,7 +372,8 @@ class AddressRow(BaseModel):
     model: Optional[str] = None
     cluster: Optional[ClusterRef] = None
     # Recorded as a public address (#610), whoever has it: the row keeps the
-    # kind of its owner, `reservation` when nobody has it.
+    # kind of its owner, `reservation` when nobody has it. An owner at a site
+    # the caller doesn't see is the kind alone, its id in `_withheld` (#784).
     public_address_id: Optional[UUID] = None
 
 
@@ -500,15 +502,23 @@ def read_network_addresses(
 
 def _public_address_row(session: Session, net: Network, ip: str, r: Recorded, cluster_ref) -> AddressRow:
     """A recorded public address that is nobody's own IP, by who has it: a
-    machine, a VIP or an appliance's port, else the line's router, else nobody."""
+    machine, a VIP or an appliance's port, else the line's router, else nobody.
+
+    Who has it may be at a site this access doesn't see (#742, #784): the
+    address is still taken, so the row keeps its kind and the id, which
+    `site_answers.py` empties and names in `_withheld`."""
     kind = owner_kind(r)
     if kind == "vip":
         vip = session.get(Vip, r.row.vip_id)
+        if vip is None:
+            return AddressRow(ip=ip, kind="vip", vip_id=r.row.vip_id)
         return AddressRow(
             ip=ip, kind="vip", hostname=vip.hostname, vip_id=vip.id, mac=vip.mac, cluster=cluster_ref(vip.cluster_id),
         )
     if kind == "host":
         iface = session.get(Interface, r.row.interface_id) if r.row.interface_id else r.line.interface
+        if iface is None:
+            return AddressRow(ip=ip, kind="host", interface_id=r.row.interface_id)
         host = session.get(Host, iface.host_id)
         own = session.get(Network, iface.network_id) if iface.network_id else None
         return AddressRow(
@@ -518,11 +528,14 @@ def _public_address_row(session: Session, net: Network, ip: str, r: Recorded, cl
         )
     if kind == "appliance":
         if r.row.port_id is not None:  # a port has it, on its own line, another's or none
-            app = session.get(NetworkAppliance, session.get(AppliancePort, r.row.port_id).appliance_id)
-        elif r.row.appliance_id is not None:  # a NAT gateway, a VPN gateway, a load balancer
-            app = session.get(NetworkAppliance, r.row.appliance_id)
-        else:
-            app = r.line.appliance
+            app_id = session.exec(everywhere(
+                select(AppliancePort.appliance_id).where(AppliancePort.id == r.row.port_id)
+            )).one()
+        else:  # a NAT gateway, a VPN gateway, a load balancer; else the line's router
+            app_id = r.row.appliance_id or r.line.appliance.id
+        app = session.get(NetworkAppliance, app_id)
+        if app is None:
+            return AddressRow(ip=ip, kind="appliance", appliance_id=app_id)
         return AddressRow(ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id, model=app.model)
     return AddressRow(ip=ip, kind="reservation", label=r.row.description)
 

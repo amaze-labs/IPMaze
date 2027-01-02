@@ -71,6 +71,7 @@
     "usedByHost": "usato da {{host}} · {{iface}}",
     "usedByVip": "usato dal VIP {{name}}",
     "usedByAppliance": "usato da {{name}}",
+    "usedByHidden": "usato da qualcosa che non puoi vedere",
     "reservation": "prenotato: {{note}} — salvando lo usi",
     "gatewayInterface": "il gateway: può averlo solo un apparato o un VIP",
     "gateway": "il gateway",

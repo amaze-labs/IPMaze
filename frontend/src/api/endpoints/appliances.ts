@@ -37,6 +37,13 @@ export async function listAppliancesOverview(): Promise<ApplianceOverview[]> {
   return z.array(ApplianceOverviewSchema).parse(data);
 }
 
+/** What a site's drawings show: its appliances, the far ends of their cables,
+ *  and who has an address on one of its networks. */
+export async function listAppliancesOverviewAroundSite(siteId: string): Promise<ApplianceOverview[]> {
+  const data = await apiFetch<unknown>(`/api/appliances/overview?around_site_id=${encodeURIComponent(siteId)}`);
+  return z.array(ApplianceOverviewSchema).parse(data);
+}
+
 /** One appliance's aggregated row; a missing or foreign id is a 404 ApiError. */
 export async function getApplianceOverview(id: string): Promise<ApplianceOverview> {
   const data = await apiFetch<unknown>(`/api/appliances/overview?appliance_id=${encodeURIComponent(id)}`);

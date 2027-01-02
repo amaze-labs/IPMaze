@@ -11,7 +11,8 @@ import { CopyableValue } from "@/components/common/CopyableValue";
 import { TableGap } from "@/components/common/WindowGap";
 import { ToggleSwitch } from "@/components/ui/fields";
 import { blockCount, blockRange } from "@/lib/ipSearch";
-import { isUnassignedPublic } from "@/lib/publicAddresses";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
+import { isUnassignedPublic, ownerHidden } from "@/lib/publicAddresses";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { useRowWindow } from "@/lib/useRowWindow";
 
@@ -489,6 +490,8 @@ function TableRow({ r, highlighted, siteId, index, total, rowRef }: RowProps) {
             )}
             {row.cluster && <ClusterChip cluster={row.cluster} />}
           </div>
+        ) : ownerHidden(row) ? (
+          <HiddenEnd className="text-xs" />
         ) : linkTo ? (
           <Link
             to={linkTo}
@@ -560,6 +563,7 @@ function MobileRow({ r, highlighted, siteId, index, total, rowRef }: RowProps) {
         <CopyableValue value={row.ip} kind="IP" className="font-mono text-foreground tabular-nums text-sm" />
         <KindChips row={row} />
       </div>
+      {ownerHidden(row) && <HiddenEnd className="text-[11px]" />}
       {(row.hostname || row.interface || row.label) && (
         <div className="flex items-center gap-2 text-[11px] text-default-500 min-w-0">
           {row.hostname && (

@@ -71,6 +71,7 @@
     "usedByHost": "used by {{host}} · {{iface}}",
     "usedByVip": "used by VIP {{name}}",
     "usedByAppliance": "used by {{name}}",
+    "usedByHidden": "used by something you can't see",
     "reservation": "reserved: {{note}} — saving uses it",
     "gatewayInterface": "the gateway — only an appliance or a VIP can take it",
     "gateway": "the gateway",

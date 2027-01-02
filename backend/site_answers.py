@@ -79,6 +79,15 @@ ENDS = (
 # last one is its bond's, on the bond's device.
 INTERFACE_IPS = frozenset({"ip", "interface_ip", "bond_ip"})
 
+
+def _own_ips(record: dict) -> list[str]:
+    """The fields of `record` that say an address of its interface. Not the
+    `ip` of a recorded public address (#784): that is seen where it comes in,
+    whatever network the interface that has it is on."""
+    public = record.get("public_address_id") is not None
+    return [n for n in INTERFACE_IPS if record.get(n) is not None and not (public and n == "ip")]
+
+
 # The errors that keep their values: they repeat what was sent, or say a limit
 # or a closed set. Any other may name a record: `tests/test_site_routes.py` has
 # the list, and fails on a new one until somebody decides.
@@ -198,7 +207,7 @@ class _Named:
             self.ends.update((record, name) for name in _ENDS_BY_NAME.keys() & value.keys())
         interface = value.get("interface_id")
         if isinstance(interface, str):
-            self.ends.update((interface, name) for name in INTERFACE_IPS if value.get(name) is not None)
+            self.ends.update((interface, name) for name in _own_ips(value))
         for name, v in value.items():
             if name in NOT_RECORDS or name in NOT_IDS:
                 continue
@@ -298,7 +307,7 @@ class _Scrubber:
                     withheld.add(name)
         withheld.update(self.ends.get(str(record.get("id")), ()))
         of_interface = self.ends.get(str(record.get("interface_id")), ())
-        withheld.update(n for n in of_interface if n in INTERFACE_IPS and record.get(n) is not None)
+        withheld.update(n for n in _own_ips(record) if n in of_interface)
         withheld |= self.never
         withheld &= record.keys()
         for name in withheld:

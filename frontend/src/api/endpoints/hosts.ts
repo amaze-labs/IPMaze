@@ -69,6 +69,13 @@ export async function listHostsOverviewAround(hostId: string): Promise<HostOverv
   return z.array(HostOverviewSchema).parse(data);
 }
 
+/** What a site's drawings show: its hosts, the ones on its networks or cabled
+ *  to its devices, and the nodes they run on. */
+export async function listHostsOverviewAroundSite(siteId: string): Promise<HostOverview[]> {
+  const data = await apiFetch<unknown>(`/api/hosts/overview?around_site_id=${encodeURIComponent(siteId)}`);
+  return z.array(HostOverviewSchema).parse(data);
+}
+
 /** One host's overview row. The endpoint answers 404 for a missing or
  *  foreign id; that ApiError propagates to the caller. */
 export async function getHostOverview(id: string): Promise<HostOverview> {

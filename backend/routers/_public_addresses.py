@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Generic, Iterable, Iterator, Optional, TypeVar
 from uuid import UUID
 
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from api_errors import ApiError, api_error
@@ -43,7 +44,7 @@ from models import (
     split_public_address,
 )
 from routers._in_line import load_paths, read_path, set_path
-from routers._host_site import load_host_sites, load_router_line_sites
+from routers._host_site import hosts_maybe_at, load_host_sites, load_router_line_sites
 from routers._iface_label import interface_label
 from routers._port_name import load_unnumbered_indexes, port_name
 from routers._router_pair import vip_router_ids
@@ -215,6 +216,23 @@ def load_recorded(session: Session, owner: Any, *where: Any) -> list[Recorded]:
         for r in rows if r.uplink_id is None or r.uplink_id in lines
     ]
     return sorted(out, key=lambda r: r.sort_key)
+
+
+def come_in_at(session: Session, site_ids: Iterable[UUID]) -> Any:
+    """The condition on PublicAddress for what comes in at these sites, with a
+    few of others (#754: a line of a host that turns out to be elsewhere);
+    `Recorded.site_id` then says which."""
+    site_ids = set(site_ids)
+    lines = select(Uplink.id).join(AppliancePort, AppliancePort.id == Uplink.port_id).join(
+        NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id
+    ).where(ids_in(session, NetworkAppliance.site_id, site_ids))
+    own_lines = select(Uplink.id).join(Interface, Interface.id == Uplink.interface_id).where(
+        ids_in(session, Interface.host_id, hosts_maybe_at(session, site_ids))
+    )
+    return or_(
+        ids_in(session, PublicAddress.site_id, site_ids), PublicAddress.uplink_id.in_(lines),
+        PublicAddress.uplink_id.in_(own_lines),
+    )
 
 
 def addresses_by_site(session: Session, owner: Any) -> dict[UUID, list[str]]:

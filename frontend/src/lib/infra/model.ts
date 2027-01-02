@@ -132,7 +132,7 @@ function meshesOf(rows: SiteMesh[], order: string[]): InfraMesh[] {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
 }
 
-const byName = <T extends { name?: string; hostname?: string }>(a: T, b: T) =>
+export const byName = <T extends { name?: string; hostname?: string }>(a: T, b: T) =>
   (a.name ?? a.hostname ?? "").localeCompare(b.name ?? b.hostname ?? "", undefined, { numeric: true, sensitivity: "base" });
 
 /** What runs on a node, by the node it is known to run on; the rest apart. */

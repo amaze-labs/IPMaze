@@ -1,20 +1,22 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Dropdown, Spinner } from "@heroui/react";
 import { Cloud, Download, MapPin, Moon, Printer, RefreshCw, Share2, Sun, SunMoon } from "lucide-react";
 
 import { getAppVersion } from "@/api/endpoints/auth";
-import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
-import { listHostsOverview } from "@/api/endpoints/hosts";
+import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview, listAppliancesOverviewAroundSite } from "@/api/endpoints/appliances";
+import { listHostsOverview, listHostsOverviewAroundSite } from "@/api/endpoints/hosts";
 import { IN_LINE_OVERVIEW_KEY, listInLineOverview } from "@/api/endpoints/inLineDevices";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
 import { listWifis } from "@/api/endpoints/wifis";
-import type { HostOverview } from "@/api/schemas";
+import { ApiError } from "@/api/client";
+import { useOfflineStatus } from "@/api/offlineCache";
+import type { ApplianceOverview, HostOverview } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -32,7 +34,7 @@ import { CABLING_LAYOUTS, type CablingLayout } from "@/lib/infra/cablingFans";
 import { locale } from "@/i18n";
 import { Drawing, DRAWING_FONTS, hostKindLabel, vlanColor, type DrawingFont } from "@/lib/infra/draw";
 import { drawLogical } from "@/lib/infra/logical";
-import { buildInfraModel } from "@/lib/infra/model";
+import { buildInfraModel, byName } from "@/lib/infra/model";
 import { lineHosts } from "@/lib/infra/routing";
 import { drawPath, type PathAnswer } from "@/lib/infra/path";
 import { drawSites } from "@/lib/infra/sites";
@@ -45,6 +47,7 @@ import { usePageTitle } from "@/lib/pageTitle";
 const loadCanvas = (before?: Promise<unknown>) =>
   lazy(() => Promise.resolve(before).then(() => import("@/components/infrastructure/InfraCanvas")));
 
+const HOSTS_OVERVIEW_KEY = ["hosts", "overview"] as const;
 const VIEWS = ["cabling", "logical", "path", "sheet"] as const;
 type View = (typeof VIEWS)[number];
 const ALL = "__all__";
@@ -129,9 +132,55 @@ export function InfrastructurePage() {
   const siteless = useSiteless();
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
-  const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
-  // Host renames elsewhere don't invalidate ["appliances"] (see the appliance pages).
-  const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, refetchOnMount: "always" });
+  // One site's drawings read only what they show (#754), with the whole list
+  // standing in meanwhile when another page left it here. Every site, the path
+  // (its picker offers every host) and an id that is no site read the whole
+  // lists; so does a page offline, which has nothing else saved.
+  const { offline } = useOfflineStatus();
+  const oneSite = !!siteId && view !== "path" && (sitesQ.data?.some((s) => s.id === siteId) ?? true);
+  // Host renames elsewhere don't invalidate ["appliances"] (see the appliance
+  // pages): whichever list is shown, it was read since the page opened.
+  const [opened] = useState(Date.now);
+  const sinceOpened = { staleTime: (q: { state: { dataUpdatedAt: number } }) => (q.state.dataUpdatedAt < opened ? 0 : 30_000) };
+  const client = useQueryClient();
+  const around = { enabled: oneSite && !offline };
+  const siteHostsQ = useQuery({
+    queryKey: [...HOSTS_OVERVIEW_KEY, { aroundSite: siteId }],
+    queryFn: () => listHostsOverviewAroundSite(siteId as string),
+    placeholderData: () => client.getQueryData<HostOverview[]>(HOSTS_OVERVIEW_KEY),
+    ...around,
+  });
+  const siteAppliancesQ = useQuery({
+    queryKey: [...APPLIANCES_OVERVIEW_KEY, { aroundSite: siteId }],
+    queryFn: () => listAppliancesOverviewAroundSite(siteId as string),
+    placeholderData: () => client.getQueryData<ApplianceOverview[]>(APPLIANCES_OVERVIEW_KEY),
+    ...sinceOpened,
+    ...around,
+  });
+  // One that failed has no copy to fall back on, so it never says the page is
+  // offline: the whole lists are read instead, and they do. Not for a 404,
+  // the site is gone.
+  const failed = oneSite && [siteHostsQ, siteAppliancesQ].some((q) => q.error && !(q.error instanceof ApiError && q.error.status === 404));
+  // Back online they are enabled until another read says so: for one site
+  // neither a reconnection nor a focus may refetch them.
+  const whole = { enabled: !oneSite || offline || failed, ...(oneSite && { refetchOnReconnect: false, refetchOnWindowFocus: false }) };
+  const allHostsQ = useQuery({ queryKey: HOSTS_OVERVIEW_KEY, queryFn: listHostsOverview, ...whole });
+  const allAppliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, ...sinceOpened, ...whole });
+  // So what was read before or from the copy is stale once back online: the
+  // site shown is read again now, the whole lists by the next view that shows
+  // every site.
+  useEffect(() => {
+    if (!offline) return;
+    return () => {
+      for (const queryKey of [HOSTS_OVERVIEW_KEY, APPLIANCES_OVERVIEW_KEY]) void client.invalidateQueries({ queryKey, refetchType: "none" });
+    };
+  }, [offline, client]);
+  // Both lists from the same side. What was read for the site stays until the
+  // whole ones are here.
+  const wholeQs = [allHostsQ, allAppliancesQ] as const, siteQs = [siteHostsQ, siteAppliancesQ] as const;
+  const standIn = (offline || failed) && (wholeQs.every((q) => q.data) || !siteQs.every((q) => q.data));
+  const shownQs = oneSite && !standIn ? siteQs : wholeQs;
+  const [hostsQ, appliancesQ] = shownQs;
   const vpnsQ = useQuery({ queryKey: ["site-vpns"], queryFn: () => listSiteVpns() });
   // Meshes (#359) come with the site overview: the Sites pages' cache.
   const overviewQ = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
@@ -141,8 +190,10 @@ export function InfrastructurePage() {
   const inLineQ = useQuery({ queryKey: IN_LINE_OVERVIEW_KEY, queryFn: listInLineOverview, refetchOnMount: "always" });
   // Same cache entry as the sidebar's tag: immutable for the session.
   const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version ?? null;
-  const queries = [sitesQ, networksQ, hostsQ, appliancesQ, vpnsQ, overviewQ, wifisQ, vipsQ, inLineQ];
-  const loading = queries.some((q) => q.isLoading);
+  const others = [sitesQ, networksQ, vpnsQ, overviewQ, wifisQ, vipsQ, inLineQ];
+  const loading = [...others, ...shownQs].some((q) => q.isLoading);
+  // a failed read of one site is an error only once the whole lists fail too
+  const queries = [...others, ...(failed ? wholeQs : shownQs)];
   const error = queries.find((q) => q.error)?.error as Error | undefined;
 
   const model = useMemo(
@@ -194,7 +245,9 @@ export function InfrastructurePage() {
     exporter.current = fn;
   }, []);
   const [exporting, setExporting] = useState(false);
-  const siteName = siteId ? model?.sites.find((s) => s.site.id === siteId)?.site.name : null;
+  // from the sites themselves: the picker stays while another site is read
+  const sites = useMemo(() => [...(sitesQ.data ?? [])].sort(byName), [sitesQ.data]);
+  const siteName = siteId ? sites.find((s) => s.id === siteId)?.name : null;
   const fileName = ["ipmaze", view, view === "path" ? pathHost?.hostname : (siteName ?? "all-sites")]
     .filter(Boolean)
     .join("-")
@@ -212,7 +265,7 @@ export function InfrastructurePage() {
         <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
           {t("common:entities.infrastructure")}
           <span className="font-mono text-sm font-normal text-default-400">
-            · {view === "path" ? t("page.pathOfAHost") : (siteName ?? t("common:counts.sites", { count: model?.sites.length ?? 0 }))}
+            · {view === "path" ? t("page.pathOfAHost") : (siteName ?? t("common:counts.sites", { count: sites.length }))}
           </span>
         </h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -304,9 +357,9 @@ export function InfrastructurePage() {
               <SelectItem key={ALL} id={ALL} textValue={t("page.allSites")}>
                 {t("page.allSites")}
               </SelectItem>,
-              ...(model?.sites ?? []).map((s) => (
-                <SelectItem key={s.site.id} id={s.site.id} textValue={s.site.name}>
-                  {s.site.name}
+              ...sites.map((s) => (
+                <SelectItem key={s.id} id={s.id} textValue={s.name}>
+                  {s.name}
                 </SelectItem>
               )),
             ]}
@@ -373,7 +426,7 @@ export function InfrastructurePage() {
               icon={<Share2 size={24} />}
               title={t("page.loadFailed")}
               description={error.message}
-              action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => void q.refetch()) }}
+              action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => [...queries, ...(failed ? siteQs : [])].forEach((q) => void q.refetch()) }}
             />
           ) : view === "cabling" && shownSites.length > 0 && !shownSites.some(hasCabling) ? (
             <EmptyState

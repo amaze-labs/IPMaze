@@ -71,6 +71,7 @@
     "usedByHost": "utilisée par {{host}} · {{iface}}",
     "usedByVip": "utilisée par la VIP {{name}}",
     "usedByAppliance": "utilisée par {{name}}",
+    "usedByHidden": "utilisée par quelque chose que tu ne peux pas voir",
     "reservation": "réservée : {{note}} — l'enregistrement l'utilise",
     "gatewayInterface": "la passerelle : seul un équipement ou une VIP peut la prendre",
     "gateway": "la passerelle",
