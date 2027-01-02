@@ -430,12 +430,15 @@ def read_appliances_overview(
             ).all()
         } if wireless else {}
         aps_of = interface_ap_ids(session, [i.id for i in wireless])
+        on_wifi: dict[UUID, list[Interface]] = {}
+        for i in wireless:
+            on_wifi.setdefault(i.wifi_id, []).append(i)
         for aid in target_ids:
             ssid = {w.id: w.name for w in wifis_by_appliance[aid]}
-            for i in wireless:
+            for i in (i for wifi_id in ssid for i in on_wifi.get(wifi_id, ())):
                 h = w_hosts.get(i.host_id)
                 joins = aps_of[i.id]
-                if h is None or i.wifi_id not in ssid or (joins and aid not in joins):
+                if h is None or (joins and aid not in joins):
                     continue
                 net = networks.get(i.network_id)
                 if not joins and (net is None or net.site_id != appliances[aid].site_id):

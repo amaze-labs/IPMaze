@@ -239,3 +239,36 @@ def test_a_set_round_trips_and_an_old_document_still_imports(api, air, make_clie
     assert third.post("/api/import", json=old).status_code == 200
     host = {h["hostname"]: h for h in third.get("/api/hosts/overview").json()}["laptop-01"]
     assert len(host["interfaces"][0]["wifi"]["aps"]) == 1
+
+
+def test_clients_of_every_wifi_an_ap_broadcasts(api, air):
+    """In one order by hostname, whichever Wi-Fi each is on; not the one that
+    joins another AP."""
+    home, guest, iot = air["wifi"]["id"], air["other_wifi"]["id"], api._post("/api/wifis", {"ssid": "iot"})["id"]
+    r = api.c.put(f"/api/networks/{air['net']['id']}", json={"wifi_ids": [home, guest, iot]})
+    assert r.status_code == 200, r.text
+    hall, garden = air["aps"]["ap-hall"]["id"], air["aps"]["ap-garden"]["id"]
+    for ap, wifis in ((hall, [home, guest]), (garden, [home, guest, iot])):
+        assert api.c.put(f"/api/appliances/{ap}", json={"wifi_ids": wifis}).status_code == 200
+    for hostname, wifi, joins in (
+        ("client-5", home, []), ("client-2", guest, [hall]), ("client-4", guest, []), ("client-1", home, []),
+        ("client-3", home, [garden]), ("client-6", guest, [garden]), ("client-7", iot, []),
+    ):
+        nic = api.interface(api.host(hostname)["id"], "wlan0", network_id=air["net"]["id"], addressing="dhcp")
+        r = _put(api, nic["id"], wifi_id=wifi, wifi_ap_ids=joins)
+        assert r.status_code == 200, r.text
+
+    aps = {a["name"]: a for a in api.c.get("/api/appliances/overview").json()}
+    shown = {name: [(c["hostname"], c["ssid"], c["pinned"]) for c in aps[name]["wifi_clients"]] for name in aps}
+    assert shown == {
+        "ap-hall": [
+            ("client-1", "home-wifi", False), ("client-2", "guest", True),
+            ("client-4", "guest", False), ("client-5", "home-wifi", False),
+        ],
+        "ap-garden": [
+            ("client-1", "home-wifi", False), ("client-3", "home-wifi", True), ("client-4", "guest", False),
+            ("client-5", "home-wifi", False), ("client-6", "guest", True), ("client-7", "iot", False),
+        ],
+        "ap-guest": [("client-4", "guest", False)],
+        "sw-core": [],
+    }
