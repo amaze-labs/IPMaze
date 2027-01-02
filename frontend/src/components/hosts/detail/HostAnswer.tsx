@@ -195,7 +195,7 @@ function placement(row: HostOverview, hostsById: HostsById): ReactNode {
  * address big, how many interfaces are cabled (or, for a VM, bridged), how
  * many VMs a node runs, then one sentence that says it all — address,
  * network, how it is wired, where it runs.
- * `peersKnown`: `hostsById` holds the full overview list; until then what
+ * `peersKnown`: `hostsById` holds the other hosts' rows; until then what
  * needs other hosts (guests, node names) is left out, never "no VMs".
  */
 export function HostAnswer({
