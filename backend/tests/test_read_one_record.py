@@ -234,21 +234,54 @@ def test_hosts(connection, seed):  # noqa: F811
     odd = Full(connection, seed)
     for sites in (None, *odd.some_sites()):
         with odd.session(sites) as s:
-            rows_of_the_list(odd, s, lambda i, *rest: read_hosts_overview(i, None, *rest), "host_not_found", m.Host)
-            every = read_hosts_overview(None, None, s, odd.ctx())
+            rows_of_the_list(odd, s, lambda i, *rest: read_hosts_overview(i, None, None, *rest), "host_not_found", m.Host)
+            every = read_hosts_overview(None, None, None, s, odd.ctx())
             for net in odd.asked(m.Network):
                 on_it = set(s.exec(select(m.Interface.host_id).join(m.Network, m.Network.id == m.Interface.network_id).where(m.Network.id == net)).all())
                 there = [row for row in every if row.id in on_it]
-                assert read_hosts_overview(None, net, s, odd.ctx()) == there, net
+                assert read_hosts_overview(None, net, None, s, odd.ctx()) == there, net
                 for row in every[:3]:
-                    assert read_hosts_overview(row.id, net, s, odd.ctx()) == [r for r in there if r.id == row.id]
+                    assert read_hosts_overview(row.id, net, None, s, odd.ctx()) == [r for r in there if r.id == row.id]
+
+
+def around(every: list, host: Any) -> list:
+    """The rows a host's page shows, picked out of the whole list."""
+    rows = {row.id: row for row in every}
+    networks = {i.network.id for i in host.interfaces if i.network}
+    shown = {host.id, *host.guest_ids, *host.parent_host_ids}
+    for guest in host.guest_ids:
+        shown.update(rows[guest].parent_host_ids)
+    return [
+        row for row in every
+        if row.id in shown or any(i.network and i.network.id in networks for i in row.interfaces)
+    ]
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_around_a_host(connection, seed):  # noqa: F811
+    odd = Full(connection, seed)
+    for sites in (None, *odd.some_sites()):
+        with odd.session(sites) as s:
+            every = read_hosts_overview(None, None, None, s, odd.ctx())
+            rows = {row.id: row for row in every}
+            for i in odd.asked(m.Host):
+                want = around(every, rows[i]) if i in rows else "host_not_found"
+                assert answer(read_hosts_overview, None, None, i, s, odd.ctx()) == want, i
+            for row in every[:3]:
+                near = around(every, row)
+                for other in every[:3]:
+                    assert read_hosts_overview(other.id, None, row.id, s, odd.ctx()) == [r for r in near if r.id == other.id]
+                for net in odd.ids[m.Network, odd.tenant][:3]:
+                    on_it = read_hosts_overview(None, net, None, s, odd.ctx())
+                    assert read_hosts_overview(None, net, row.id, s, odd.ctx()) == [r for r in near if r in on_it]
 
 
 def test_one_host_reads_what_is_around_it(connection, reads):  # noqa: F811
     odd = Full(connection, 1)
     does_not_grow(odd, reads, [
-        *((read_hosts_overview, i, None) for i in odd.asked(m.Host)),
-        *((read_hosts_overview, None, i) for i in odd.asked(m.Network)),
+        *((read_hosts_overview, i, None, None) for i in odd.asked(m.Host)),
+        *((read_hosts_overview, None, i, None) for i in odd.asked(m.Network)),
+        *((read_hosts_overview, None, None, i) for i in odd.asked(m.Host)),
     ])
 
 
@@ -351,8 +384,9 @@ def test_a_graph_that_is_refused_reads_one_record(connection, reads, model):  # 
 
 
 _ONE = {
-    "host": (m.Host, read_hosts_overview, lambda i: (i, None)),
-    "hosts of a network": (m.Network, read_hosts_overview, lambda i: (None, i)),
+    "host": (m.Host, read_hosts_overview, lambda i: (i, None, None)),
+    "hosts of a network": (m.Network, read_hosts_overview, lambda i: (None, i, None)),
+    "around a host": (m.Host, read_hosts_overview, lambda i: (None, None, i)),
     "appliance": (m.NetworkAppliance, read_appliances_overview, lambda i: (i,)),
     "site": (m.Site, read_sites_overview, lambda i: (i,)),
     "graph of a site": (m.Site, get_topology, lambda i: (i, None)),

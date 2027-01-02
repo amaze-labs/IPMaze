@@ -211,10 +211,30 @@ def _member_sort_key(i: Interface):
     return (i.bond_order is None, i.bond_order or 0, i.name or "", i.ip or "")
 
 
+def _around(session: Session, ctx: RequestContext, host_id: UUID) -> set[UUID]:
+    """A host and the others its page shows (#754): its guests and the nodes
+    they may run on, its own nodes, and who is on one of its networks."""
+    def placed(column, ids) -> list[HostParent]:
+        return session.exec(select(HostParent).where(ids_in(session, column, ids))).all()
+
+    guests = {p.vm_host_id for p in placed(HostParent.parent_host_id, [host_id])}
+    nodes = {p.parent_host_id for p in placed(HostParent.vm_host_id, [host_id, *guests])}
+    nets = session.exec(
+        scope_list(select(Interface.network_id), Interface, ctx).where(Interface.host_id == host_id)
+    ).all()
+    seen = ById(session, ctx, Network, whole=False)
+    seen.need(nets)  # a hidden one is on nobody (#742)
+    neighbours = session.exec(
+        scope_list(select(Interface.host_id), Interface, ctx).where(ids_in(session, Interface.network_id, seen))
+    ).all()
+    return {host_id, *guests, *nodes, *neighbours}
+
+
 @router.get("/api/hosts/overview", response_model=list[HostOverview], tags=["hosts"])
 def read_hosts_overview(
     host_id: Optional[UUID] = None,
     network_id: Optional[UUID] = None,
+    around_host_id: Optional[UUID] = None,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
@@ -223,27 +243,34 @@ def read_hosts_overview(
     HA placement (`parent_host_ids`, `guest_ids`) and the virtual appliances
     that may run on it (`appliances`) in one call — the read
     that answers "what is on my network". `host_id` narrows it to one host,
-    `network_id` to the ones with an interface on that network."""
+    `network_id` to the ones with an interface on that network, `around_host_id`
+    to a host and the ones its page shows: its guests and their nodes, its own
+    nodes, and who is on one of its networks. Together they all narrow."""
     # Every in-scope host, once: the target rows, but also the names of the
     # far ends (cabled peer, bridge node, guests) — those can sit outside the
     # filters while still being in scope. With one, each is read when needed
     # (#754).
-    whole = host_id is None and network_id is None
+    whole = host_id is None and network_id is None and around_host_id is None
     all_hosts = ById(session, ctx, Host, whole=whole)
+    for asked in (host_id, around_host_id):
+        if asked is not None:
+            all_hosts.need([asked])
+            if asked not in all_hosts:
+                raise api_error("host_not_found")
+    narrowed: list[set[UUID]] = []
     if host_id is not None:
-        all_hosts.need([host_id])
-        if host_id not in all_hosts:
-            raise api_error("host_not_found")
-        targets = [all_hosts[host_id]]
+        narrowed.append({host_id})
     if network_id is not None:
         seen = select(Network.id).where(Network.id == network_id)  # a hidden one is on nobody (#742)
-        on_it = set(session.exec(select(Interface.host_id).where(Interface.network_id.in_(seen))).all())
-    if host_id is None:
-        if network_id is not None:
-            all_hosts.need(on_it)
-        targets = sorted(all_hosts.values(), key=lambda h: (h.hostname, str(h.id)))
-    if network_id is not None:
-        targets = [h for h in targets if h.id in on_it]
+        narrowed.append(set(session.exec(select(Interface.host_id).where(Interface.network_id.in_(seen))).all()))
+    if around_host_id is not None:
+        narrowed.append(_around(session, ctx, around_host_id))
+    wanted = set.intersection(*narrowed) if narrowed else None
+    if wanted is not None:
+        all_hosts.need(wanted)
+    targets = sorted(
+        (h for h in all_hosts.values() if wanted is None or h.id in wanted), key=lambda h: (h.hostname, str(h.id))
+    )
     if not targets:
         return []
     target_ids = [h.id for h in targets]

@@ -31,7 +31,7 @@
 - `GET /api/sites/overview` — per site: networks, usage, hosts, appliances, VPNs, and the meshes it is in (`meshes`: routing peers, exposed entries, state).
 - `GET /api/networks/usage` — every network's used / free / DHCP counts and its next free address.
 - `GET /api/networks/{id}/addresses` — every allocated address of a network and who holds it (`kind`: gateway, host, vip, appliance, member — a mesh VPN's device with no host —, reservation, reserved). A public address recorded at the network's site is one of them, with whoever has it, or as a `reservation` with a `public_address_id` while nobody does.
-- `GET /api/hosts/overview` — every host with its interfaces, addresses, labels, cluster, site and HA placement, in one call (`?host_id=` for one, `?network_id=` for the ones with an interface on a network).
+- `GET /api/hosts/overview` — every host with its interfaces, addresses, labels, cluster, site and HA placement, in one call (`?host_id=` for one, `?network_id=` for the ones with an interface on a network, `?around_host_id=` for a host with its guests, nodes and neighbours).
 - `GET /api/appliances/overview`, `GET /api/wifis/overview` — the same for appliances (ports and what they are cabled to) and Wi-Fis (APs, networks, clients).
 - `GET /api/in-line-devices/overview` — every patch panel, wall socket, PoE injector, … with what goes through each position: both ends of the cable, or the Internet line (`?device_id=` for one).
 - `GET /api/topology` — the whole graph as nodes and edges (`?site_id=` or `?network_id=`).
